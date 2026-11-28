@@ -114,6 +114,15 @@ function pad2(value) {
   return String(Math.max(0, Math.floor(value))).padStart(2, '0');
 }
 
+function formatCountdown(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  return `${pad2(days)} days : ${pad2(hours)}hr : ${pad2(mins)}m : ${pad2(secs)}s`;
+}
+
 function formatSerialDate(serialMs, includeYear = true, includeWeekday = false) {
   const date = new Date(serialMs);
   let result = `${pad2(date.getUTCDate())} ${MONTH_NAMES[date.getUTCMonth()]}`;
@@ -156,17 +165,16 @@ function computeCountdownData(course, nowMs) {
   const diffMs = cutoffMs - nowMs;
 
   if (diffMs <= 0) {
-    if (nowMs < startMs) return { status: 'reporting', badgeText: 'Reporting Soon', badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40 animate-pulse' };
+    if (nowMs < startMs) return { status: 'reporting', badgeText: 'Reporting Soon', badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40 animate-pulse', totalFormatted: formatCountdown(startMs - nowMs) };
     if (nowMs <= endMs) return { status: 'live', badgeText: 'In Progress', badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 animate-pulse' };
     return { status: 'passed', badgeText: 'Exam Passed', badgeClass: 'bg-slate-700/60 text-slate-400 border-slate-600/50' };
   }
 
   const totalSec = Math.floor(diffMs / 1000);
-  const days = Math.floor(totalSec / 86400);
   const hours = Math.floor((totalSec % 86400) / 3600);
   const mins = Math.floor((totalSec % 3600) / 60);
   const secs = totalSec % 60;
-  const totalFormatted = `${pad2(days)} days : ${pad2(hours)}hr : ${pad2(mins)}m : ${pad2(secs)}s`;
+  const totalFormatted = formatCountdown(diffMs);
   const daysLeftCeil = Math.ceil(diffMs / DAY_MS);
   const calendarDayDiff = Math.round((examSerial - todaySerial) / DAY_MS);
   let badgeText = daysLeftCeil === 1 ? '1 Day Left' : `${daysLeftCeil} Days Left`;
@@ -219,9 +227,9 @@ function Icon({ name, className = 'h-4 w-4' }) {
   return <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
 }
 
-function ProgressBar({ value, completed = false }) {
+function ProgressBar({ value, completed = false, label = 'Progress' }) {
   return (
-    <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
+    <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
       <div className={`h-full rounded-full bg-linear-to-r ${completed ? 'from-amber-400 to-emerald-400' : 'from-indigo-500 via-cyan-400 to-emerald-400'} transition-all duration-300`} style={{ width: `${value}%` }} />
     </div>
   );
@@ -302,21 +310,23 @@ function GapDivider({ previous, next }) {
   return <div className="flex items-center gap-3 px-2 py-1"><div className="h-px flex-1 bg-linear-to-r from-transparent via-indigo-500/35 to-indigo-500/35" /><span className="rounded-full border border-indigo-500/30 bg-slate-900/90 px-3 py-1 text-[11px] font-semibold text-indigo-200 shadow-sm"><Icon name="calendar" className="mr-1 inline h-3.5 w-3.5 text-indigo-400" />{gapDays} Gap {gapDays === 1 ? 'Day' : 'Days'} · {range}</span><div className="h-px flex-1 bg-linear-to-l from-transparent via-indigo-500/35 to-indigo-500/35" /></div>;
 }
 
-function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, onToggleUnit, onChangePriority, onToggleDone, onMoveCourse, onDragReady, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, draggedCourseId }) {
+function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, onToggleUnit, onChangePriority, onToggleDone, onMoveCourse, onDragReady, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, draggedCourseId, draggableCourseId, dropHint }) {
   const countdown = computeCountdownData(course, nowMs);
   const priority = getPriorityMeta(course.priority);
   const sliderPct = ((course.priority - 1) / 9) * 100;
   const isTheory = course.type === 'theory';
   const isDragging = draggedCourseId === course.id;
+  const dropPosition = dropHint?.id === course.id ? dropHint.position : null;
+  const dropClass = dropPosition === 'before' ? 'drop-before' : dropPosition === 'after' ? 'drop-after' : '';
   return (
     <article
-      draggable={isDragging}
+      draggable={draggableCourseId === course.id}
       onDragStart={(event) => onDragStart(event, course.id)}
       onDragEnd={onDragEnd}
       onDragOver={(event) => onDragOver(event, course)}
       onDragLeave={(event) => onDragLeave(event)}
-      onDrop={(event) => onDrop(event, course.id)}
-      className={`course-card flex flex-col gap-4 rounded-2xl border p-4 shadow-xl sm:p-5 ${course.done ? 'completed-card border-slate-700/70 bg-slate-900/60' : 'border-slate-800/90 bg-slate-900/85 hover:border-slate-700'}`}
+      onDrop={(event) => onDrop(event, course.id, dropPosition)}
+      className={`course-card flex flex-col gap-4 rounded-2xl border p-4 shadow-xl sm:p-5 ${course.done ? 'completed-card border-slate-700/70 bg-slate-900/60' : 'border-slate-800/90 bg-slate-900/85 hover:border-slate-700'} ${isDragging ? 'dragging' : ''} ${dropClass}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
@@ -324,7 +334,7 @@ function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, o
             <button
               type="button"
               draggable={false}
-              onMouseDown={(event) => onDragReady(event)}
+              onMouseDown={() => onDragReady(course.id)}
               onKeyDown={(event) => {
                 if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
                   event.preventDefault();
@@ -362,9 +372,9 @@ function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, o
 
       {isTheory && <div className="space-y-2.5 rounded-xl border border-slate-800/80 bg-slate-950/55 p-3.5">
         <div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-200">Syllabus Units Covered</span><span className="font-mono font-bold text-emerald-300">{course.units.filter(Boolean).length}/5 Units · {course.prep}%</span></div>
-        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800"><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Units covered for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>
         <div className="flex flex-wrap gap-2 pt-0.5" role="group" aria-label={`Units 1 to 5 for ${course.title}`}>
-          {course.units.map((checked, index) => <label key={index} className={`flex min-w-19.5 flex-1 cursor-pointer select-none items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all ${checked ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100 shadow-sm shadow-emerald-500/15' : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
+          {course.units.map((checked, index) => <label key={index} className={`choice-label flex min-w-19.5 flex-1 cursor-pointer select-none items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all ${checked ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100 shadow-sm shadow-emerald-500/15' : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
             <input type="checkbox" className="sr-only peer" checked={checked} onChange={(event) => onToggleUnit(course.id, index, event.target.checked)} />
             <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-colors ${checked ? 'border-emerald-400 bg-emerald-500 text-slate-950' : 'border-slate-600 bg-slate-900 text-transparent'}`}><Icon name="check" className="h-3 w-3" /></span>Unit {index + 1}
           </label>)}
@@ -373,9 +383,9 @@ function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, o
 
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs"><span className="font-semibold text-slate-300">Preparation Level {isTheory && <span className="font-normal text-slate-500">(synced with Units 1–5)</span>}</span><span className="font-mono font-bold text-indigo-300">{course.prep}% Ready</span></div>
-        {!isTheory && <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800"><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>}
+        {!isTheory && <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Preparation level for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>}
         <div className="grid grid-cols-3 gap-1.5 pt-0.5 sm:grid-cols-6" role="radiogroup" aria-label={`Preparation level for ${course.title}`}>
-          {PREP_LEVELS.map((level) => <label key={level.value} className={`min-w-16.5 flex-1 cursor-pointer select-none rounded-xl border px-1.5 py-2 text-center transition-all ${course.prep === level.value ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100 shadow-sm shadow-indigo-500/20' : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
+          {PREP_LEVELS.map((level) => <label key={level.value} className={`choice-label min-w-16.5 flex-1 cursor-pointer select-none rounded-xl border px-1.5 py-2 text-center transition-all ${course.prep === level.value ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100 shadow-sm shadow-indigo-500/20' : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
             <input type="radio" name={`prep-${course.id}`} value={level.value} className="sr-only" checked={course.prep === level.value} onChange={() => onChangePrep(course.id, level.value)} />
             <div className="font-mono text-xs font-bold leading-none">{level.value}%</div><div className="mt-1 truncate text-[10px] opacity-90">{level.label}</div>
           </label>)}
@@ -400,7 +410,10 @@ function App() {
   const [isResetOpen, setIsResetOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
+  const [toastSequence, setToastSequence] = useState(0);
   const [draggedCourseId, setDraggedCourseId] = useState(null);
+  const [draggableCourseId, setDraggableCourseId] = useState(null);
+  const [dropHint, setDropHint] = useState(null);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -408,9 +421,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    const clearUnstartedDrag = () => {
-      document.querySelectorAll('.course-card[draggable="true"]:not(.dragging)').forEach((card) => card.setAttribute('draggable', 'false'));
-    };
+    const clearUnstartedDrag = () => setDraggableCourseId(null);
     window.addEventListener('mouseup', clearUnstartedDrag);
     return () => window.removeEventListener('mouseup', clearUnstartedDrag);
   }, []);
@@ -432,7 +443,7 @@ function App() {
     if (!toastVisible) return undefined;
     const timeout = window.setTimeout(() => setToastVisible(false), 2400);
     return () => window.clearTimeout(timeout);
-  }, [toastVisible, toastMessage]);
+  }, [toastVisible, toastMessage, toastSequence]);
 
   useEffect(() => {
     if (!isResetOpen) return undefined;
@@ -473,6 +484,7 @@ function App() {
   const nextExam = courses
     .filter((course) => course.examDateISO && !course.done && new Date(course.examDateISO).getTime() > nowMs)
     .sort(compareChronological)[0];
+  const nextCountdown = nextExam ? computeCountdownData(nextExam, nowMs) : null;
   const clockText = new Intl.DateTimeFormat('en-IN', {
     timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
@@ -481,6 +493,7 @@ function App() {
   function showToast(message) {
     setToastMessage(message);
     setToastVisible(true);
+    setToastSequence((sequence) => sequence + 1);
   }
 
   function updateCourse(id, updater) {
@@ -536,22 +549,20 @@ function App() {
     showToast('All data reset to defaults');
   }
 
-  function handleDragReady(event) {
-    event.currentTarget.closest('article')?.setAttribute('draggable', 'true');
+  function handleDragReady(id) {
+    setDraggableCourseId(id);
   }
 
   function handleDragStart(event, id) {
     setDraggedCourseId(id);
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', id);
-    event.currentTarget.classList.add('dragging');
   }
 
-  function handleDragEnd(event) {
-    event.currentTarget.classList.remove('dragging');
-    event.currentTarget.setAttribute('draggable', 'false');
-    document.querySelectorAll('.course-card.drag-over').forEach((card) => card.classList.remove('drag-over'));
+  function handleDragEnd() {
     setDraggedCourseId(null);
+    setDraggableCourseId(null);
+    setDropHint(null);
   }
 
   function handleDragOver(event, course) {
@@ -565,16 +576,20 @@ function App() {
     ) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
-    event.currentTarget.classList.add('drag-over');
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const position = event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
+    setDropHint((current) => current?.id === course.id && current.position === position
+      ? current
+      : { id: course.id, position });
   }
 
   function handleDragLeave(event) {
-    event.currentTarget.classList.remove('drag-over');
+    if (!event.relatedTarget || !event.currentTarget.contains(event.relatedTarget)) setDropHint(null);
   }
 
-  function handleDrop(event, targetId) {
+  function handleDrop(event, targetId, position) {
     event.preventDefault();
-    event.currentTarget.classList.remove('drag-over');
+    setDropHint(null);
     const sourceId = draggedCourseId || event.dataTransfer.getData('text/plain');
     if (!sourceId || sourceId === targetId) return;
     const sourceCourse = courses.find((course) => course.id === sourceId);
@@ -588,10 +603,11 @@ function App() {
     setCourses((current) => {
       const reordered = [...current];
       const fromIndex = reordered.findIndex((course) => course.id === sourceId);
-      const toIndex = reordered.findIndex((course) => course.id === targetId);
-      if (fromIndex === -1 || toIndex === -1) return current;
+      if (fromIndex === -1) return current;
       const [moved] = reordered.splice(fromIndex, 1);
-      reordered.splice(toIndex, 0, moved);
+      const targetIndex = reordered.findIndex((course) => course.id === targetId);
+      if (targetIndex === -1) return current;
+      reordered.splice(position === 'after' ? targetIndex + 1 : targetIndex, 0, moved);
       return reordered;
     });
     setCustomOrderActive(true);
@@ -631,6 +647,8 @@ function App() {
     onDragLeave: handleDragLeave,
     onDrop: handleDrop,
     draggedCourseId,
+    draggableCourseId,
+    dropHint,
   };
   const showPending = activeFilter === 'all' || activeFilter === 'pending';
   const showCompleted = activeFilter === 'all' || activeFilter === 'done';
@@ -639,13 +657,14 @@ function App() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 font-sans text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200 sm:px-6 sm:py-8 lg:px-8">
+      <div inert={isResetOpen}>
       <header className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/20 text-indigo-400"><span aria-hidden="true">▤</span></span>
             <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">Exam Schedule &amp; Prep Tracker</h1>
           </div>
-          <p className="mt-1.5 text-sm text-slate-400">December 2026 Chronological Timeline · Day-by-Day Countdowns · Auto-saved locally</p>
+          <p className="mt-1.5 text-sm text-slate-400">{customOrderActive ? 'Custom Manual Order' : 'December 2026 Chronological Timeline'} · Day-by-Day Countdowns · Auto-saved locally</p>
         </div>
         <div className="flex items-center gap-3 self-start rounded-2xl border border-slate-800 bg-slate-900/90 px-4 py-2.5 shadow-lg md:self-auto">
           <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" /></span>
@@ -657,17 +676,17 @@ function App() {
         <div className={`${panelClass} flex flex-col justify-between p-4 sm:p-5`}>
           <div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-indigo-400">Next Upcoming Exam</span><span className="rounded-lg border border-indigo-500/25 bg-indigo-500/15 px-2 py-0.5 font-mono text-xs text-indigo-300">{nextExam?.code ?? 'DONE'}</span></div>
           <div className="truncate text-base font-bold text-white">{nextExam?.title ?? 'No pending scheduled exams'}</div>
-          <div className="mt-2 font-mono text-sm font-bold tracking-tight text-cyan-300 sm:text-base">{nextExam ? computeCountdownData(nextExam, nowMs).totalFormatted : 'All clear!'}</div>
+          <div className="mt-2 font-mono text-sm font-bold tracking-tight text-cyan-300 sm:text-base">{nextCountdown ? (nextCountdown.status === 'reporting' ? `Reporting in ${nextCountdown.totalFormatted}` : nextCountdown.totalFormatted) : 'All clear!'}</div>
         </div>
         <div className={`${panelClass} flex flex-col justify-between p-4 sm:p-5`}>
           <div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">Overall Prep Readiness</span><span className="rounded-lg border border-emerald-500/25 bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">{avgPrep}%</span></div>
-          <div className="flex items-baseline gap-2"><span className="font-mono text-3xl font-extrabold text-white">{avgPrep}%</span><span className="text-xs text-slate-400">avg across 7 courses</span></div>
-          <ProgressBar value={avgPrep} />
+          <div className="flex items-baseline gap-2"><span className="font-mono text-3xl font-extrabold text-white">{avgPrep}%</span><span className="text-xs text-slate-400">avg across {courses.length} courses</span></div>
+          <ProgressBar value={avgPrep} label="Average preparation readiness" />
         </div>
         <div className={`${panelClass} flex flex-col justify-between p-4 sm:col-span-2 sm:p-5 lg:col-span-1`}>
           <div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-amber-400">Completed Courses</span><span className="rounded-lg border border-rose-500/25 bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-300">{highPriorityCount} High Priority</span></div>
           <div className="flex items-baseline gap-2"><span className="font-mono text-3xl font-extrabold text-white">{doneCount}</span><span className="text-sm font-medium text-slate-400">/ {courses.length} completed</span></div>
-          <ProgressBar value={completedPercent} completed />
+          <ProgressBar value={completedPercent} completed label="Courses completed" />
         </div>
       </section>
 
@@ -686,7 +705,7 @@ function App() {
 
       <main className="space-y-10">
         {showPending && (scheduledPending.length > 0 || activeFilter === 'all' || unscheduledPending.length > 0) && <section aria-labelledby="scheduled-heading">
-          <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="h-2.5 w-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.6)]" /><h2 id="scheduled-heading" className="text-sm font-bold uppercase tracking-wider text-slate-200 sm:text-base">Upcoming Scheduled Exams</h2><span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-xs text-cyan-300">{scheduledPending.length}</span></div><span className="hidden text-xs text-slate-500 sm:inline">Ordered soonest first</span></div>
+          <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="h-2.5 w-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.6)]" /><h2 id="scheduled-heading" className="text-sm font-bold uppercase tracking-wider text-slate-200 sm:text-base">Upcoming Scheduled Exams</h2><span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-xs text-cyan-300">{scheduledPending.length}</span></div><span className="hidden text-xs text-slate-500 sm:inline">{customOrderActive ? 'Custom manual order' : 'Ordered soonest first'}</span></div>
           <div className="space-y-4">
             {scheduledPending.length === 0 ? <div className="rounded-2xl border border-slate-800/80 bg-slate-900/50 py-8 text-center text-sm text-slate-400">All scheduled written exams are marked done!</div> : scheduledPending.map((course, index) => <div key={course.id} className="space-y-4"><CourseCard course={course} nowMs={nowMs} expanded={Boolean(expandedBreakdowns[course.id])} {...cardHandlers} />{index < scheduledPending.length - 1 && <GapDivider previous={course} next={scheduledPending[index + 1]} />}</div>)}
           </div>
@@ -706,11 +725,12 @@ function App() {
       </main>
 
       <footer className="mt-12 border-t border-slate-800/70 pt-6 text-center text-xs text-slate-500">All exam dates, gap calculations, and day-by-day breakdowns are anchored to IST (UTC+05:30).</footer>
+      </div>
 
       {isResetOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsResetOpen(false); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="reset-title" className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
+        <section role="dialog" aria-modal="true" aria-labelledby="reset-title" aria-describedby="reset-description" className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
           <h2 id="reset-title" className="text-lg font-bold text-white">Reset All Saved Data?</h2>
-          <p className="mt-2 text-sm text-slate-400">This will reset all completed checkmarks, preparation selections, priority sliders, and custom ordering back to the default chronological timeline.</p>
+          <p id="reset-description" className="mt-2 text-sm text-slate-400">This will reset all completed checkmarks, preparation selections, priority sliders, and custom ordering back to the default chronological timeline.</p>
           <div className="mt-6 flex items-center justify-end gap-3"><button type="button" onClick={() => setIsResetOpen(false)} className={`${buttonBase} border-transparent bg-slate-800 px-4 py-2 text-sm text-slate-200 hover:bg-slate-700`}>Cancel</button><button type="button" onClick={resetAll} className={`${buttonBase} border-transparent bg-rose-600 px-4 py-2 text-sm text-white hover:bg-rose-500`}>Yes, Reset All</button></div>
         </section>
       </div>}

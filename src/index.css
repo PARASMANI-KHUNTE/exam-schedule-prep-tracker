@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -19,8 +18,18 @@ input[type="range"].priority-slider {
   height: 8px;
   appearance: none;
   border-radius: 9999px;
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 3px;
   touch-action: none;
+}
+
+input[type="range"].priority-slider:focus-visible {
+  outline-color: #818cf8;
+}
+
+.choice-label:has(input:focus-visible) {
+  outline: 2px solid #818cf8;
+  outline-offset: 2px;
 }
 
 input[type="range"].priority-slider::-webkit-slider-thumb {
@@ -70,8 +79,12 @@ input[type="range"].priority-slider::-moz-range-thumb {
   opacity: 0.42;
 }
 
-.course-card.drag-over {
-  transform: translateY(-2px);
+.course-card.drop-before {
   border-color: #818cf8;
-  box-shadow: 0 0 0 2px rgb(129 140 248 / 45%), 0 14px 32px -12px rgb(99 102 241 / 40%);
+  box-shadow: 0 -4px 0 0 #818cf8, 0 14px 32px -12px rgb(99 102 241 / 40%);
+}
+
+.course-card.drop-after {
+  border-color: #818cf8;
+  box-shadow: 0 4px 0 0 #818cf8, 0 14px 32px -12px rgb(99 102 241 / 40%);
 }
