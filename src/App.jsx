@@ -34,9 +34,16 @@ function compareChronological(a, b) {
   return a.code.localeCompare(b.code);
 }
 
+function isExamPassed(course, nowMs = Date.now()) {
+  if (!course.endDateISO) return false;
+  return nowMs > new Date(course.endDateISO).getTime();
+}
+
 function cloneInitialCourses() {
+  const nowMs = Date.now();
   return INITIAL_COURSES.map((course) => ({
     ...course,
+    done: Boolean(course.done) || isExamPassed(course, nowMs),
     units: Array.isArray(course.units) ? [...course.units] : null,
   })).sort(compareChronological);
 }
@@ -61,7 +68,7 @@ function loadSavedState() {
           : null;
         courses.push({
           ...base,
-          done: Boolean(item.done),
+          done: Boolean(item.done) || isExamPassed(base),
           units,
           prep: base.type === 'theory'
             ? units.filter(Boolean).length * 20
@@ -72,7 +79,7 @@ function loadSavedState() {
       });
     }
 
-    baseById.forEach((course) => courses.push({ ...course, units: Array.isArray(course.units) ? [...course.units] : null }));
+    baseById.forEach((course) => courses.push({ ...course, done: Boolean(course.done) || isExamPassed(course), units: Array.isArray(course.units) ? [...course.units] : null }));
     const customOrderActive = Boolean(saved.customOrderActive);
     if (!customOrderActive) courses.sort(compareChronological);
     return {
@@ -355,7 +362,7 @@ function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, o
             <h3 className={`mt-1.5 text-base font-bold leading-snug sm:text-lg ${course.done ? 'text-slate-400 line-through' : 'text-white'}`}>{course.title}</h3>
           </div>
         </div>
-        <button type="button" onClick={() => onToggleDone(course.id)} aria-pressed={course.done} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 ${course.done ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
+        <button type="button" onClick={() => onToggleDone(course.id)} disabled={countdown.status === 'passed'} title={countdown.status === 'passed' ? 'Automatically marked done after exam date passed' : undefined} aria-pressed={course.done} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 ${course.done ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 disabled:cursor-default disabled:hover:bg-emerald-500/20' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
           <Icon name="check" />{course.done ? 'Done' : 'Mark Done'}
         </button>
       </div>
@@ -415,6 +422,21 @@ function App() {
     const interval = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    setCourses((current) => {
+      let changed = false;
+      const updated = current.map((course) => {
+        if (!course.done && isExamPassed(course, nowMs)) {
+          changed = true;
+          return { ...course, done: true };
+        }
+        return course;
+      });
+      if (!changed) return current;
+      return customOrderActive ? updated : updated.sort(compareChronological);
+    });
+  }, [nowMs, customOrderActive]);
 
   useEffect(() => {
     const clearUnstartedDrag = () => setDraggableCourseId(null);
