@@ -15,13 +15,13 @@ const PREP_LEVELS = [
 ];
 
 const INITIAL_COURSES = [
-  { id: 'CAPCTT1', code: 'CAPCTT1', title: 'Machine Learning', dateDisplay: '01-12-2026', examDateISO: '2026-12-01T14:00:00+05:30', endDateISO: '2026-12-01T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', done: false, units: [true, false, false, false, false], prep: 20, priority: 9 },
-  { id: 'CAPCTT2', code: 'CAPCTT2', title: 'Computer Graphics and Multimedia', dateDisplay: '03-12-2026', examDateISO: '2026-12-03T14:00:00+05:30', endDateISO: '2026-12-03T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', done: false, units: [true, false, false, false, false], prep: 20, priority: 8 },
-  { id: 'CAPCTT3', code: 'CAPCTT3', title: 'Data Mining and Data Warehousing', dateDisplay: '07-12-2026', examDateISO: '2026-12-07T14:00:00+05:30', endDateISO: '2026-12-07T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', done: false, units: [false, false, false, false, false], prep: 0, priority: 7 },
-  { id: 'CAPCTD3', code: 'CAPCTD3', title: 'Data Science using Python', dateDisplay: '09-12-2026', examDateISO: '2026-12-09T14:00:00+05:30', endDateISO: '2026-12-09T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', done: false, units: [true, true, false, false, false], prep: 40, priority: 6 },
-  { id: 'CAPCTD5', code: 'CAPCTD5', title: 'Network Security', dateDisplay: '11-12-2026', examDateISO: '2026-12-11T14:00:00+05:30', endDateISO: '2026-12-11T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', done: false, units: [false, false, false, false, false], prep: 0, priority: 5 },
-  { id: 'CAPCLD1', code: 'CAPCLD1', title: 'Lab based on V/Vi', dateDisplay: '27-11-2026', examDateISO: '2026-11-27T14:00:00+05:30', endDateISO: '2026-11-27T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'practical', done: false, units: null, prep: 0, priority: 5 },
-  { id: 'CAPCPF1', code: 'CAPCPF1', title: 'Minor Project', dateDisplay: '25-11-2026', examDateISO: '2026-11-25T14:00:00+05:30', endDateISO: '2026-11-25T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'project', done: false, units: null, prep: 0, priority: 6 },
+  { id: 'CAPCTT1', code: 'CAPCTT1', title: 'Machine Learning', dateDisplay: '01-12-2026', examDateISO: '2026-12-01T14:00:00+05:30', endDateISO: '2026-12-01T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', prepDone: false, examFinished: false, units: [true, false, false, false, false], prep: 20, priority: 9 },
+  { id: 'CAPCTT2', code: 'CAPCTT2', title: 'Computer Graphics and Multimedia', dateDisplay: '03-12-2026', examDateISO: '2026-12-03T14:00:00+05:30', endDateISO: '2026-12-03T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', prepDone: false, examFinished: false, units: [true, false, false, false, false], prep: 20, priority: 8 },
+  { id: 'CAPCTT3', code: 'CAPCTT3', title: 'Data Mining and Data Warehousing', dateDisplay: '07-12-2026', examDateISO: '2026-12-07T14:00:00+05:30', endDateISO: '2026-12-07T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', prepDone: false, examFinished: false, units: [false, false, false, false, false], prep: 0, priority: 7 },
+  { id: 'CAPCTD3', code: 'CAPCTD3', title: 'Data Science using Python', dateDisplay: '09-12-2026', examDateISO: '2026-12-09T14:00:00+05:30', endDateISO: '2026-12-09T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', prepDone: false, examFinished: false, units: [true, true, false, false, false], prep: 40, priority: 6 },
+  { id: 'CAPCTD5', code: 'CAPCTD5', title: 'Network Security', dateDisplay: '11-12-2026', examDateISO: '2026-12-11T14:00:00+05:30', endDateISO: '2026-12-11T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', prepDone: false, examFinished: false, units: [false, false, false, false, false], prep: 0, priority: 5 },
+  { id: 'CAPCLD1', code: 'CAPCLD1', title: 'Lab based on V/Vi', dateDisplay: '27-11-2026', examDateISO: '2026-11-27T14:00:00+05:30', endDateISO: '2026-11-27T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'practical', prepDone: false, examFinished: false, units: null, prep: 0, priority: 5 },
+  { id: 'CAPCPF1', code: 'CAPCPF1', title: 'Minor Project', dateDisplay: '25-11-2026', examDateISO: '2026-11-25T14:00:00+05:30', endDateISO: '2026-11-25T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'project', prepDone: false, examFinished: false, units: null, prep: 0, priority: 6 },
 ];
 
 const panelClass = 'rounded-2xl border border-slate-800/90 bg-slate-900/85 shadow-xl backdrop-blur-md';
@@ -43,7 +43,8 @@ function cloneInitialCourses() {
   const nowMs = Date.now();
   return INITIAL_COURSES.map((course) => ({
     ...course,
-    done: Boolean(course.done) || isExamPassed(course, nowMs),
+    prepDone: Boolean(course.prepDone),
+    examFinished: Boolean(course.examFinished) || isExamPassed(course, nowMs),
     units: Array.isArray(course.units) ? [...course.units] : null,
   })).sort(compareChronological);
 }
@@ -68,7 +69,8 @@ function loadSavedState() {
           : null;
         courses.push({
           ...base,
-          done: Boolean(item.done) || isExamPassed(base),
+          prepDone: Boolean(item.prepDone),
+          examFinished: Boolean(item.examFinished ?? item.done) || isExamPassed(base),
           units,
           prep: base.type === 'theory'
             ? units.filter(Boolean).length * 20
@@ -79,7 +81,7 @@ function loadSavedState() {
       });
     }
 
-    baseById.forEach((course) => courses.push({ ...course, done: Boolean(course.done) || isExamPassed(course), units: Array.isArray(course.units) ? [...course.units] : null }));
+    baseById.forEach((course) => courses.push({ ...course, prepDone: Boolean(course.prepDone), examFinished: Boolean(course.examFinished) || isExamPassed(course), units: Array.isArray(course.units) ? [...course.units] : null }));
     const customOrderActive = Boolean(saved.customOrderActive);
     if (!customOrderActive) courses.sort(compareChronological);
     return {
@@ -313,7 +315,7 @@ function GapDivider({ previous, next }) {
   return <div className="flex items-center gap-3 px-2 py-1"><div className="h-px flex-1 bg-linear-to-r from-transparent via-indigo-500/35 to-indigo-500/35" /><span className="rounded-full border border-indigo-500/30 bg-slate-900/90 px-3 py-1 text-[11px] font-semibold text-indigo-200 shadow-sm"><Icon name="calendar" className="mr-1 inline h-3.5 w-3.5 text-indigo-400" />{gapDays} Gap {gapDays === 1 ? 'Day' : 'Days'} · {range}</span><div className="h-px flex-1 bg-linear-to-l from-transparent via-indigo-500/35 to-indigo-500/35" /></div>;
 }
 
-function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, onToggleUnit, onChangePriority, onToggleDone, onMoveCourse, onDragReady, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, draggedCourseId, draggableCourseId, dropHint }) {
+function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, onToggleUnit, onChangePriority, onTogglePrepDone, onToggleExamFinished, onMoveCourse, onDragReady, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, draggedCourseId, draggableCourseId, dropHint }) {
   const countdown = computeCountdownData(course, nowMs);
   const priority = getPriorityMeta(course.priority);
   const sliderPct = ((course.priority - 1) / 9) * 100;
@@ -329,11 +331,11 @@ function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, o
       onDragOver={(event) => onDragOver(event, course)}
       onDragLeave={(event) => onDragLeave(event)}
       onDrop={(event) => onDrop(event, course.id, dropPosition)}
-      className={`course-card flex flex-col gap-4 rounded-2xl border p-4 shadow-xl sm:p-5 ${course.done ? 'completed-card border-slate-700/70 bg-slate-900/60' : 'border-slate-800/90 bg-slate-900/85 hover:border-slate-700'} ${isDragging ? 'dragging' : ''} ${dropClass}`}
+      className={`course-card flex flex-col gap-4 rounded-2xl border p-4 shadow-xl sm:p-5 ${course.examFinished ? 'completed-card border-slate-700/70 bg-slate-900/60' : 'border-slate-800/90 bg-slate-900/85 hover:border-slate-700'} ${isDragging ? 'dragging' : ''} ${dropClass}`}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
-          {!course.done && (
+          {!course.examFinished && (
             <button
               type="button"
               draggable={false}
@@ -357,14 +359,20 @@ function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, o
               <span className="rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-indigo-300">{course.code}</span>
               {course.examDateISO && <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-0.5 text-xs font-semibold text-indigo-200"><Icon name="calendar" className="h-3 w-3 text-indigo-400" />{formatDateHeaderPill(course.examDateISO)}</span>}
               <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${countdown.badgeClass}`}>{countdown.badgeText}</span>
-              {course.done && <span className="rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-0.5 text-xs font-bold text-emerald-300">Done</span>}
+              {course.prepDone && <span className="rounded-full border border-cyan-500/40 bg-cyan-500/20 px-2.5 py-0.5 text-xs font-bold text-cyan-300">Prep Done</span>}
+              {course.examFinished && <span className="rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-0.5 text-xs font-bold text-emerald-300">Exam Finished</span>}
             </div>
-            <h3 className={`mt-1.5 text-base font-bold leading-snug sm:text-lg ${course.done ? 'text-slate-400 line-through' : 'text-white'}`}>{course.title}</h3>
+            <h3 className={`mt-1.5 text-base font-bold leading-snug sm:text-lg ${course.examFinished ? 'text-slate-400 line-through' : 'text-white'}`}>{course.title}</h3>
           </div>
         </div>
-        <button type="button" onClick={() => onToggleDone(course.id)} disabled={countdown.status === 'passed'} title={countdown.status === 'passed' ? 'Automatically marked done after exam date passed' : undefined} aria-pressed={course.done} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 ${course.done ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 disabled:cursor-default disabled:hover:bg-emerald-500/20' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
-          <Icon name="check" />{course.done ? 'Done' : 'Mark Done'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => onTogglePrepDone(course.id)} aria-pressed={course.prepDone} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 ${course.prepDone ? 'border-cyan-500/40 bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
+            <Icon name="check" />Prep Done
+          </button>
+          <button type="button" onClick={() => onToggleExamFinished(course.id)} disabled={countdown.status === 'passed'} title={countdown.status === 'passed' ? 'Automatically marked finished after exam date passed' : undefined} aria-pressed={course.examFinished} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 ${course.examFinished ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 disabled:cursor-default disabled:hover:bg-emerald-500/20' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
+            <Icon name="check" />Exam Finished
+          </button>
+        </div>
       </div>
 
       {course.examDateISO && <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-800/70 bg-slate-950/50 p-2.5 text-xs">
@@ -427,9 +435,9 @@ function App() {
     setCourses((current) => {
       let changed = false;
       const updated = current.map((course) => {
-        if (!course.done && isExamPassed(course, nowMs)) {
+        if (!course.examFinished && isExamPassed(course, nowMs)) {
           changed = true;
-          return { ...course, done: true };
+          return { ...course, examFinished: true };
         }
         return course;
       });
@@ -450,7 +458,7 @@ function App() {
         activeFilter,
         customOrderActive,
         expandedBreakdowns,
-        courses: courses.map(({ id, done, units, prep, priority }) => ({ id, done, units, prep, priority })),
+        courses: courses.map(({ id, prepDone, examFinished, units, prep, priority }) => ({ id, prepDone, examFinished, units, prep, priority })),
       }));
     } catch (error) {
       console.error('Error saving tracker state to localStorage:', error);
@@ -492,15 +500,15 @@ function App() {
     };
   }, [isResetOpen]);
 
-  const scheduledPending = useMemo(() => courses.filter((course) => !course.done && course.examDateISO), [courses]);
-  const unscheduledPending = useMemo(() => courses.filter((course) => !course.done && !course.examDateISO), [courses]);
-  const completedCourses = useMemo(() => courses.filter((course) => course.done), [courses]);
+  const scheduledPending = useMemo(() => courses.filter((course) => !course.examFinished && course.examDateISO), [courses]);
+  const unscheduledPending = useMemo(() => courses.filter((course) => !course.examFinished && !course.examDateISO), [courses]);
+  const completedCourses = useMemo(() => courses.filter((course) => course.examFinished), [courses]);
   const doneCount = completedCourses.length;
   const avgPrep = courses.length ? Math.round(courses.reduce((sum, course) => sum + course.prep, 0) / courses.length) : 0;
-  const highPriorityCount = courses.filter((course) => !course.done && course.priority >= 7).length;
+  const highPriorityCount = courses.filter((course) => !course.examFinished && course.priority >= 7).length;
   const completedPercent = courses.length ? Math.round((doneCount / courses.length) * 100) : 0;
   const nextExam = courses
-    .filter((course) => course.endDateISO && !course.done && new Date(course.endDateISO).getTime() > nowMs)
+    .filter((course) => course.endDateISO && !course.examFinished && new Date(course.endDateISO).getTime() > nowMs)
     .sort(compareChronological)[0];
   const nextCountdown = nextExam ? computeCountdownData(nextExam, nowMs) : null;
   const clockText = new Intl.DateTimeFormat('en-IN', {
@@ -518,14 +526,21 @@ function App() {
     setCourses((current) => current.map((course) => course.id === id ? updater(course) : course));
   }
 
-  function toggleDone(id) {
+  function togglePrepDone(id) {
+    const target = courses.find((course) => course.id === id);
+    if (!target) return;
+    updateCourse(id, (course) => ({ ...course, prepDone: !course.prepDone }));
+    showToast(!target.prepDone ? `${target.code} preparation marked done` : `${target.code} preparation unmarked`);
+  }
+
+  function toggleExamFinished(id) {
     const target = courses.find((course) => course.id === id);
     if (!target) return;
     setCourses((current) => {
-      const updated = current.map((course) => course.id === id ? { ...course, done: !course.done } : course);
+      const updated = current.map((course) => course.id === id ? { ...course, examFinished: !course.examFinished } : course);
       return customOrderActive ? updated : updated.sort(compareChronological);
     });
-    showToast(!target.done ? `${target.code} moved to Completed` : `${target.code} restored to timeline`);
+    showToast(!target.examFinished ? `${target.code} moved to Completed` : `${target.code} restored to timeline`);
   }
 
   function changePrep(id, prep) {
@@ -588,7 +603,7 @@ function App() {
     if (
       !draggedCourseId
       || draggedCourseId === course.id
-      || course.done
+      || course.examFinished
       || !draggedCourse
       || Boolean(draggedCourse.examDateISO) !== Boolean(course.examDateISO)
     ) return;
@@ -615,7 +630,7 @@ function App() {
     if (
       !sourceCourse
       || !targetCourse
-      || targetCourse.done
+      || targetCourse.examFinished
       || Boolean(sourceCourse.examDateISO) !== Boolean(targetCourse.examDateISO)
     ) return;
     setCourses((current) => {
@@ -656,7 +671,8 @@ function App() {
     onChangePrep: changePrep,
     onToggleUnit: toggleUnit,
     onChangePriority: (id, priority) => updateCourse(id, (course) => ({ ...course, priority })),
-    onToggleDone: toggleDone,
+    onTogglePrepDone: togglePrepDone,
+    onToggleExamFinished: toggleExamFinished,
     onMoveCourse: moveCourse,
     onDragReady: handleDragReady,
     onDragStart: handleDragStart,
@@ -739,7 +755,7 @@ function App() {
           <div className="space-y-4">{completedCourses.map((course) => <CourseCard key={course.id} course={course} nowMs={nowMs} expanded={Boolean(expandedBreakdowns[course.id])} {...cardHandlers} />)}</div>
         </section>}
 
-        {(showEmptyDone || showEmptyPending) && <div className="rounded-2xl border border-slate-800/80 bg-slate-900/50 py-12 text-center text-sm font-medium text-slate-400">{showEmptyDone ? 'No completed courses yet. Click "Mark Done" on any subject to move it here.' : 'All courses are completed! Great job!'}</div>}
+        {(showEmptyDone || showEmptyPending) && <div className="rounded-2xl border border-slate-800/80 bg-slate-900/50 py-12 text-center text-sm font-medium text-slate-400">{showEmptyDone ? 'No completed courses yet. Click "Exam Finished" on any subject to move it here.' : 'All courses are completed! Great job!'}</div>}
       </main>
 
       <footer className="mt-12 border-t border-slate-800/70 pt-6 text-center text-xs text-slate-500">All exam dates, gap calculations, and day-by-day breakdowns are anchored to IST (UTC+05:30).</footer>
