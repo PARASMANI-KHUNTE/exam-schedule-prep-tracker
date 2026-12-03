@@ -46,6 +46,19 @@ function normalizeMarks(value, max) {
   return Math.round(Math.max(0, Math.min(max, num)) * 100) / 100;
 }
 
+function getCourseMarksSummary(course) {
+  const isSingleMarks = course.type !== 'theory';
+  const hasInternal = course.internalMarks !== '' && course.internalMarks !== null && course.internalMarks !== undefined;
+  const hasSem = course.semMarks !== '' && course.semMarks !== null && course.semMarks !== undefined;
+  const hasSingle = course.marks100 !== '' && course.marks100 !== null && course.marks100 !== undefined;
+  const internalVal = hasInternal ? Number(course.internalMarks) : 0;
+  const semVal = hasSem ? Number(course.semMarks) : 0;
+  const singleVal = hasSingle ? Number(course.marks100) : 0;
+  const totalMarks = isSingleMarks ? singleVal : Math.round((internalVal + semVal) * 100) / 100;
+  const hasAnyMarks = isSingleMarks ? hasSingle : (hasInternal || hasSem);
+  return { isSingleMarks, internalVal, semVal, totalMarks, hasAnyMarks };
+}
+
 function cloneInitialCourses() {
   const nowMs = Date.now();
   return INITIAL_COURSES.map((course) => ({
@@ -387,18 +400,10 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChang
   const prepVibe = getPrepVibe(course.prep);
   const sliderPct = ((course.priority - 1) / 9) * 100;
   const isTheory = course.type === 'theory';
-  const isSingleMarks = !isTheory;
   const isDragging = draggedCourseId === course.id;
   const dropPosition = dropHint?.id === course.id ? dropHint.position : null;
   const dropClass = dropPosition === 'before' ? 'drop-before' : dropPosition === 'after' ? 'drop-after' : '';
-  const hasInternal = course.internalMarks !== '' && course.internalMarks !== null && course.internalMarks !== undefined;
-  const hasSem = course.semMarks !== '' && course.semMarks !== null && course.semMarks !== undefined;
-  const hasSingle = course.marks100 !== '' && course.marks100 !== null && course.marks100 !== undefined;
-  const internalVal = hasInternal ? Number(course.internalMarks) : 0;
-  const semVal = hasSem ? Number(course.semMarks) : 0;
-  const singleVal = hasSingle ? Number(course.marks100) : 0;
-  const totalMarks = isSingleMarks ? singleVal : Math.round((internalVal + semVal) * 100) / 100;
-  const hasAnyMarks = isSingleMarks ? hasSingle : (hasInternal || hasSem);
+  const { isSingleMarks, internalVal, semVal, totalMarks, hasAnyMarks } = getCourseMarksSummary(course);
   const summaryCountdownText = countdown.status === 'upcoming'
     ? countdown.totalFormatted
     : countdown.status === 'live'
@@ -415,7 +420,7 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChang
       onDragOver={(event) => onDragOver(event, course)}
       onDragLeave={(event) => onDragLeave(event)}
       onDrop={(event) => onDrop(event, course.id, dropPosition)}
-      className={`course-card flex flex-col gap-3 rounded-2xl border p-4 shadow-xl transition-colors sm:p-5 ${course.examFinished ? 'completed-card border-slate-700/70 bg-slate-900/60' : prepVibe.card} ${isDragging ? 'dragging' : ''} ${dropClass}`}
+      className={`course-card flex flex-col gap-3 rounded-2xl border p-4 shadow-xl transition-colors sm:p-5 ${course.examFinished ? 'border-emerald-500/45 bg-linear-to-br from-slate-900/95 via-slate-900/90 to-emerald-950/25 hover:border-emerald-400/65' : prepVibe.card} ${isDragging ? 'dragging' : ''} ${dropClass}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
@@ -442,12 +447,12 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChang
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-xs font-bold text-indigo-300">{course.code}</span>
               {course.examDateISO && <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-0.5 text-xs font-semibold text-indigo-200"><Icon name="calendar" className="h-3 w-3 text-indigo-400" />{formatDateHeaderPill(course.examDateISO)}</span>}
-              <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${countdown.badgeClass}`}>{countdown.badgeText}</span>
-              {course.prepDone && <span className="rounded-full border border-cyan-500/40 bg-cyan-500/20 px-2.5 py-0.5 text-xs font-bold text-cyan-300">Prep Done</span>}
+              {!course.examFinished && <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${countdown.badgeClass}`}>{countdown.badgeText}</span>}
+              {!course.examFinished && course.prepDone && <span className="rounded-full border border-cyan-500/40 bg-cyan-500/20 px-2.5 py-0.5 text-xs font-bold text-cyan-300">Prep Done</span>}
               {course.examFinished && <span className="rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-0.5 text-xs font-bold text-emerald-300">Exam Finished</span>}
               {course.examFinished && hasAnyMarks && <span className="rounded-full border border-indigo-500/40 bg-indigo-500/20 px-2.5 py-0.5 font-mono text-xs font-bold text-indigo-200">{totalMarks}/100 ({totalMarks}%)</span>}
             </div>
-            <h3 className={`mt-1.5 text-base font-bold leading-snug sm:text-lg ${course.examFinished ? 'text-slate-400 line-through' : 'text-white'}`}>{course.title}</h3>
+            <h3 className="mt-1.5 text-base font-bold leading-snug text-white sm:text-lg">{course.title}</h3>
           </div>
         </div>
         <button
@@ -457,74 +462,49 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChang
           aria-controls={`details-${course.id}`}
           className={`${buttonBase} flex shrink-0 items-center gap-1.5 border-slate-700 bg-slate-800/90 px-3 py-2 text-slate-300 hover:bg-slate-700 hover:text-white`}
         >
-          <span>{cardExpanded ? 'Hide Details' : 'Details'}</span>
+          <span>{cardExpanded ? 'Hide Details' : course.examFinished ? 'Add Marks' : 'Details'}</span>
           <Icon name="chevron" className={`h-4 w-4 transition-transform duration-200 ${cardExpanded ? 'rotate-180' : ''}`} />
         </button>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-xl border border-slate-800/80 bg-slate-950/60 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div className="flex flex-1 items-center gap-3">
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Preparation progress for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}>
-            <div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} />
+      {course.examFinished ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-emerald-500/30 bg-slate-950/60 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="flex flex-1 items-center gap-3">
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Score percentage for ${course.title}`} aria-valuenow={totalMarks} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full rounded-full bg-linear-to-r from-cyan-400 via-teal-300 to-emerald-400 transition-all duration-300" style={{ width: `${Math.min(100, totalMarks)}%` }} />
+            </div>
+            <span className="shrink-0 font-mono text-xs font-bold text-emerald-300">{hasAnyMarks ? `${totalMarks}%` : '—'}</span>
           </div>
-          <span className="shrink-0 font-mono text-xs font-bold text-slate-200">{course.prep}%</span>
-          <span className={`hidden shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold sm:inline-flex ${prepVibe.badge}`}>{prepVibe.label}</span>
+          <div className="shrink-0 font-mono text-xs font-semibold text-emerald-200">
+            {hasAnyMarks
+              ? (isSingleMarks ? `Score: ${totalMarks}/100` : `${internalVal}/30 + ${semVal}/70 = ${totalMarks}/100`)
+              : 'Marks pending · Click Add Marks'}
+          </div>
         </div>
-        <div className={`shrink-0 font-mono text-xs font-bold ${countdown.status === 'passed' ? 'text-slate-400' : 'text-cyan-300'}`}>
-          {summaryCountdownText}
+      ) : (
+        <div className="flex flex-col gap-2 rounded-xl border border-slate-800/80 bg-slate-950/60 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="flex flex-1 items-center gap-3">
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Preparation progress for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}>
+              <div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} />
+            </div>
+            <span className="shrink-0 font-mono text-xs font-bold text-slate-200">{course.prep}%</span>
+            <span className={`hidden shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold sm:inline-flex ${prepVibe.badge}`}>{prepVibe.label}</span>
+          </div>
+          <div className={`shrink-0 font-mono text-xs font-bold ${countdown.status === 'passed' ? 'text-slate-400' : 'text-cyan-300'}`}>
+            {summaryCountdownText}
+          </div>
         </div>
-      </div>
+      )}
 
       {cardExpanded && (
         <div id={`details-${course.id}`} className="flex flex-col gap-4 border-t border-slate-800/80 pt-3">
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <button type="button" onClick={() => onTogglePrepDone(course.id)} disabled={course.examFinished} aria-pressed={course.prepDone} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 disabled:cursor-not-allowed disabled:opacity-50 ${course.prepDone ? 'border-cyan-500/40 bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
-              <Icon name="check" />Prep Done
-            </button>
-            <button type="button" onClick={() => onToggleExamFinished(course.id)} disabled={course.examFinished} title={course.examFinished ? 'Card locked after exam finished' : undefined} aria-pressed={course.examFinished} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 disabled:cursor-not-allowed ${course.examFinished ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300 opacity-70' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
-              <Icon name="check" />Exam Finished
-            </button>
-          </div>
-
-          {course.examDateISO && <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-800/70 bg-slate-950/50 p-2.5 text-xs">
-            {[['Reporting', course.reportingTime], ['Start Time', course.startTime], ['End Time', course.endTime]].map(([label, value]) => <div key={label}><div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{label}</div><div className="mt-0.5 font-mono font-semibold text-slate-200">{value} IST</div></div>)}
-          </div>}
-
-          <CountdownPanel course={course} countdown={countdown} />
-
-          <div className={`flex flex-col gap-4 ${course.examFinished ? 'pointer-events-none select-none opacity-50' : ''}`} aria-disabled={course.examFinished}>
-            {isTheory && <div className="space-y-2.5 rounded-xl border border-slate-800/80 bg-slate-950/55 p-3.5">
-              <div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-200">Syllabus Units Covered</span><span className="font-mono font-bold text-emerald-300">{course.units.filter(Boolean).length}/5 Units · {course.prep}%</span></div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Units covered for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>
-              <div className="flex flex-wrap gap-2 pt-0.5" role="group" aria-label={`Units 1 to 5 for ${course.title}`}>
-                {course.units.map((checked, index) => <label key={index} className={`choice-label flex min-w-19.5 flex-1 select-none items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all ${course.examFinished ? 'cursor-not-allowed' : 'cursor-pointer'} ${checked ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100 shadow-sm shadow-emerald-500/15' : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
-                  <input type="checkbox" className="sr-only peer" disabled={course.examFinished} checked={checked} onChange={(event) => onToggleUnit(course.id, index, event.target.checked)} />
-                  <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-colors ${checked ? 'border-emerald-400 bg-emerald-500 text-slate-950' : 'border-slate-600 bg-slate-900 text-transparent'}`}><Icon name="check" className="h-3 w-3" /></span>Unit {index + 1}
-                </label>)}
-              </div>
-            </div>}
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs"><span className="font-semibold text-slate-300">Preparation Level {isTheory && <span className="font-normal text-slate-500">(synced with Units 1–5)</span>}</span><span className="font-mono font-bold text-indigo-300">{course.prep}% Ready</span></div>
-              {!isTheory && <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Preparation level for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>}
-              <div className="grid grid-cols-3 gap-1.5 pt-0.5 sm:grid-cols-6" role="radiogroup" aria-label={`Preparation level for ${course.title}`}>
-                {PREP_LEVELS.map((level) => <label key={level.value} className={`choice-label min-w-16.5 flex-1 select-none rounded-xl border px-1.5 py-2 text-center transition-all ${course.examFinished ? 'cursor-not-allowed' : 'cursor-pointer'} ${course.prep === level.value ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100 shadow-sm shadow-indigo-500/20' : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
-                  <input type="radio" name={`prep-${course.id}`} value={level.value} className="sr-only" disabled={course.examFinished} checked={course.prep === level.value} onChange={() => onChangePrep(course.id, level.value)} />
-                  <div className="font-mono text-xs font-bold leading-none">{level.value}%</div><div className="mt-1 truncate text-[10px] opacity-90">{level.label}</div>
-                </label>)}
-              </div>
-            </div>
-
-            <div className="space-y-2 border-t border-slate-800/80 pt-2.5">
-              <div className="flex items-center justify-between text-xs"><label htmlFor={`priority-${course.id}`} className="font-semibold text-slate-300">Study Priority</label><span className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-bold ${priority.badge}`}>{course.priority}/10 · {priority.label}</span></div>
-              <input id={`priority-${course.id}`} type="range" min="1" max="10" step="1" disabled={course.examFinished} value={course.priority} onChange={(event) => onChangePriority(course.id, Number(event.target.value))} className="priority-slider w-full cursor-pointer disabled:cursor-not-allowed" style={{ '--thumb-color': priority.hex, background: `linear-gradient(to right, ${priority.hex} 0%, ${priority.hex} ${sliderPct}%, #1e293b ${sliderPct}%, #1e293b 100%)` }} />
-            </div>
-          </div>
-
-          {course.examFinished && (
+          {course.examFinished ? (
             <div className="space-y-3 rounded-2xl border-2 border-emerald-400/70 bg-linear-to-br from-emerald-950/95 via-teal-950/85 to-slate-900/95 p-4 shadow-lg shadow-emerald-950/40">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-200">Add Marks</span>
+                <div>
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-200">Add Marks</span>
+                  <div className="mt-0.5 text-[11px] text-emerald-200/70">{course.dateDisplay} · Exam Concluded</div>
+                </div>
                 <span className="rounded-full border border-emerald-400/50 bg-emerald-500/25 px-3 py-0.5 font-mono text-xs font-bold text-emerald-100">
                   {isSingleMarks
                     ? `${totalMarks}/100 (${totalMarks}%)`
@@ -603,6 +583,50 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChang
                 </div>
               </div>
             </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button type="button" onClick={() => onTogglePrepDone(course.id)} aria-pressed={course.prepDone} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 ${course.prepDone ? 'border-cyan-500/40 bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
+                  <Icon name="check" />Prep Done
+                </button>
+                <button type="button" onClick={() => onToggleExamFinished(course.id)} aria-pressed={course.examFinished} className={`${buttonBase} flex shrink-0 items-center gap-1.5 border-slate-700 bg-slate-800/90 px-3 py-2 text-slate-300 hover:bg-slate-700 hover:text-white`}>
+                  <Icon name="check" />Exam Finished
+                </button>
+              </div>
+
+              {course.examDateISO && <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-800/70 bg-slate-950/50 p-2.5 text-xs">
+                {[['Reporting', course.reportingTime], ['Start Time', course.startTime], ['End Time', course.endTime]].map(([label, value]) => <div key={label}><div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{label}</div><div className="mt-0.5 font-mono font-semibold text-slate-200">{value} IST</div></div>)}
+              </div>}
+
+              <CountdownPanel course={course} countdown={countdown} />
+
+              {isTheory && <div className="space-y-2.5 rounded-xl border border-slate-800/80 bg-slate-950/55 p-3.5">
+                <div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-200">Syllabus Units Covered</span><span className="font-mono font-bold text-emerald-300">{course.units.filter(Boolean).length}/5 Units · {course.prep}%</span></div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Units covered for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>
+                <div className="flex flex-wrap gap-2 pt-0.5" role="group" aria-label={`Units 1 to 5 for ${course.title}`}>
+                  {course.units.map((checked, index) => <label key={index} className={`choice-label flex min-w-19.5 flex-1 cursor-pointer select-none items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all ${checked ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100 shadow-sm shadow-emerald-500/15' : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
+                    <input type="checkbox" className="sr-only peer" checked={checked} onChange={(event) => onToggleUnit(course.id, index, event.target.checked)} />
+                    <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-colors ${checked ? 'border-emerald-400 bg-emerald-500 text-slate-950' : 'border-slate-600 bg-slate-900 text-transparent'}`}><Icon name="check" className="h-3 w-3" /></span>Unit {index + 1}
+                  </label>)}
+                </div>
+              </div>}
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs"><span className="font-semibold text-slate-300">Preparation Level {isTheory && <span className="font-normal text-slate-500">(synced with Units 1–5)</span>}</span><span className="font-mono font-bold text-indigo-300">{course.prep}% Ready</span></div>
+                {!isTheory && <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Preparation level for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>}
+                <div className="grid grid-cols-3 gap-1.5 pt-0.5 sm:grid-cols-6" role="radiogroup" aria-label={`Preparation level for ${course.title}`}>
+                  {PREP_LEVELS.map((level) => <label key={level.value} className={`choice-label min-w-16.5 flex-1 cursor-pointer select-none rounded-xl border px-1.5 py-2 text-center transition-all ${course.prep === level.value ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100 shadow-sm shadow-indigo-500/20' : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
+                    <input type="radio" name={`prep-${course.id}`} value={level.value} className="sr-only" checked={course.prep === level.value} onChange={() => onChangePrep(course.id, level.value)} />
+                    <div className="font-mono text-xs font-bold leading-none">{level.value}%</div><div className="mt-1 truncate text-[10px] opacity-90">{level.label}</div>
+                  </label>)}
+                </div>
+              </div>
+
+              <div className="space-y-2 border-t border-slate-800/80 pt-2.5">
+                <div className="flex items-center justify-between text-xs"><label htmlFor={`priority-${course.id}`} className="font-semibold text-slate-300">Study Priority</label><span className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-bold ${priority.badge}`}>{course.priority}/10 · {priority.label}</span></div>
+                <input id={`priority-${course.id}`} type="range" min="1" max="10" step="1" value={course.priority} onChange={(event) => onChangePriority(course.id, Number(event.target.value))} className="priority-slider w-full cursor-pointer" style={{ '--thumb-color': priority.hex, background: `linear-gradient(to right, ${priority.hex} 0%, ${priority.hex} ${sliderPct}%, #1e293b ${sliderPct}%, #1e293b 100%)` }} />
+              </div>
+            </>
           )}
         </div>
       )}
@@ -703,6 +727,12 @@ function App() {
   const unscheduledPending = useMemo(() => courses.filter((course) => !course.examFinished && !course.examDateISO), [courses]);
   const completedCourses = useMemo(() => courses.filter((course) => course.examFinished), [courses]);
   const doneCount = completedCourses.length;
+  const allDone = courses.length > 0 && doneCount === courses.length;
+  const scoredCourses = courses.filter((course) => getCourseMarksSummary(course).hasAnyMarks);
+  const scoredCount = scoredCourses.length;
+  const scoredSum = Math.round(scoredCourses.reduce((sum, course) => sum + getCourseMarksSummary(course).totalMarks, 0) * 100) / 100;
+  const overallScorePercent = scoredCount ? Math.round((scoredSum / scoredCount) * 10) / 10 : 0;
+  const scoredRatioPercent = courses.length ? Math.round((scoredCount / courses.length) * 100) : 0;
   const avgPrep = courses.length ? Math.round(courses.reduce((sum, course) => sum + course.prep, 0) / courses.length) : 0;
   const highPriorityCount = courses.filter((course) => !course.examFinished && course.priority >= 7).length;
   const completedPercent = courses.length ? Math.round((doneCount / courses.length) * 100) : 0;
@@ -922,15 +952,31 @@ function App() {
           <div className="truncate text-base font-bold text-white">{nextExam?.title ?? 'No pending scheduled exams'}</div>
           <div className="mt-2 font-mono text-sm font-bold tracking-tight text-cyan-300 sm:text-base">{nextCountdown ? (nextCountdown.status === 'live' ? `Exam Going On · ${nextCountdown.totalFormatted}` : nextCountdown.totalFormatted) : 'All clear!'}</div>
         </div>
-        <div className={`${panelClass} flex flex-col justify-between p-4 sm:p-5`}>
-          <div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">Overall Prep Readiness</span><span className="rounded-lg border border-emerald-500/25 bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">{avgPrep}%</span></div>
-          <div className="flex items-baseline gap-2"><span className="font-mono text-3xl font-extrabold text-white">{avgPrep}%</span><span className="text-xs text-slate-400">avg across {courses.length} courses</span></div>
-          <ProgressBar value={avgPrep} label="Average preparation readiness" />
-        </div>
+        {allDone ? (
+          <div className={`${panelClass} flex flex-col justify-between p-4 sm:p-5`}>
+            <div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">Overall Score</span><span className="rounded-lg border border-emerald-500/25 bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">{overallScorePercent}%</span></div>
+            <div className="flex items-baseline gap-2"><span className="font-mono text-3xl font-extrabold text-white">{overallScorePercent}%</span><span className="text-xs text-slate-400">{scoredCount ? `${scoredSum} / ${scoredCount * 100} across ${scoredCount} courses` : 'No marks entered yet'}</span></div>
+            <ProgressBar value={overallScorePercent} completed label="Overall score percentage" />
+          </div>
+        ) : (
+          <div className={`${panelClass} flex flex-col justify-between p-4 sm:p-5`}>
+            <div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">Overall Prep Readiness</span><span className="rounded-lg border border-emerald-500/25 bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">{avgPrep}%</span></div>
+            <div className="flex items-baseline gap-2"><span className="font-mono text-3xl font-extrabold text-white">{avgPrep}%</span><span className="text-xs text-slate-400">avg across {courses.length} courses</span></div>
+            <ProgressBar value={avgPrep} label="Average preparation readiness" />
+          </div>
+        )}
         <div className={`${panelClass} flex flex-col justify-between p-4 sm:col-span-2 sm:p-5 lg:col-span-1`}>
-          <div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-amber-400">Completed Courses</span><span className="rounded-lg border border-rose-500/25 bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-300">{highPriorityCount} High Priority</span></div>
-          <div className="flex items-baseline gap-2"><span className="font-mono text-3xl font-extrabold text-white">{doneCount}</span><span className="text-sm font-medium text-slate-400">/ {courses.length} completed</span></div>
-          <ProgressBar value={completedPercent} completed label="Courses completed" />
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-amber-400">{allDone ? 'Entered Scores' : 'Completed Courses'}</span>
+            <span className="rounded-lg border border-indigo-500/25 bg-indigo-500/15 px-2 py-0.5 text-xs font-medium text-indigo-300">
+              {allDone ? `${scoredCount}/${courses.length} Scored` : `${scoredCount}/${courses.length} Scores · ${highPriorityCount} High`}
+            </span>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="font-mono text-3xl font-extrabold text-white">{allDone ? scoredCount : doneCount}</span>
+            <span className="text-sm font-medium text-slate-400">/ {courses.length} {allDone ? 'scores entered' : 'completed'}</span>
+          </div>
+          <ProgressBar value={allDone ? scoredRatioPercent : completedPercent} completed label={allDone ? 'Entered scores count' : 'Courses completed'} />
         </div>
       </section>
 
