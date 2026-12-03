@@ -15,11 +15,11 @@ const PREP_LEVELS = [
 ];
 
 const INITIAL_COURSES = [
-  { id: 'CAPCTT1', code: 'CAPCTT1', title: 'Machine Learning', dateDisplay: '01-12-2026', examDateISO: '2026-12-01T14:30:00+05:30', endDateISO: '2026-12-01T17:30:00+05:30', reportingTime: '14:00', startTime: '14:30', endTime: '17:30', type: 'theory', done: false, units: [true, false, false, false, false], prep: 20, priority: 9 },
-  { id: 'CAPCTT2', code: 'CAPCTT2', title: 'Computer Graphics and Multimedia', dateDisplay: '03-12-2026', examDateISO: '2026-12-03T14:30:00+05:30', endDateISO: '2026-12-03T17:30:00+05:30', reportingTime: '14:00', startTime: '14:30', endTime: '17:30', type: 'theory', done: false, units: [true, false, false, false, false], prep: 20, priority: 8 },
-  { id: 'CAPCTT3', code: 'CAPCTT3', title: 'Data Mining and Data Warehousing', dateDisplay: '07-12-2026', examDateISO: '2026-12-07T14:30:00+05:30', endDateISO: '2026-12-07T17:30:00+05:30', reportingTime: '14:00', startTime: '14:30', endTime: '17:30', type: 'theory', done: false, units: [false, false, false, false, false], prep: 0, priority: 7 },
-  { id: 'CAPCTD3', code: 'CAPCTD3', title: 'Data Science using Python', dateDisplay: '09-12-2026', examDateISO: '2026-12-09T14:30:00+05:30', endDateISO: '2026-12-09T17:30:00+05:30', reportingTime: '14:00', startTime: '14:30', endTime: '17:30', type: 'theory', done: false, units: [true, true, false, false, false], prep: 40, priority: 6 },
-  { id: 'CAPCTD5', code: 'CAPCTD5', title: 'Network Security', dateDisplay: '11-12-2026', examDateISO: '2026-12-11T14:30:00+05:30', endDateISO: '2026-12-11T17:30:00+05:30', reportingTime: '14:00', startTime: '14:30', endTime: '17:30', type: 'theory', done: false, units: [false, false, false, false, false], prep: 0, priority: 5 },
+  { id: 'CAPCTT1', code: 'CAPCTT1', title: 'Machine Learning', dateDisplay: '01-12-2026', examDateISO: '2026-12-01T14:00:00+05:30', endDateISO: '2026-12-01T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', done: false, units: [true, false, false, false, false], prep: 20, priority: 9 },
+  { id: 'CAPCTT2', code: 'CAPCTT2', title: 'Computer Graphics and Multimedia', dateDisplay: '03-12-2026', examDateISO: '2026-12-03T14:00:00+05:30', endDateISO: '2026-12-03T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', done: false, units: [true, false, false, false, false], prep: 20, priority: 8 },
+  { id: 'CAPCTT3', code: 'CAPCTT3', title: 'Data Mining and Data Warehousing', dateDisplay: '07-12-2026', examDateISO: '2026-12-07T14:00:00+05:30', endDateISO: '2026-12-07T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', done: false, units: [false, false, false, false, false], prep: 0, priority: 7 },
+  { id: 'CAPCTD3', code: 'CAPCTD3', title: 'Data Science using Python', dateDisplay: '09-12-2026', examDateISO: '2026-12-09T14:00:00+05:30', endDateISO: '2026-12-09T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', done: false, units: [true, true, false, false, false], prep: 40, priority: 6 },
+  { id: 'CAPCTD5', code: 'CAPCTD5', title: 'Network Security', dateDisplay: '11-12-2026', examDateISO: '2026-12-11T14:00:00+05:30', endDateISO: '2026-12-11T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'theory', done: false, units: [false, false, false, false, false], prep: 0, priority: 5 },
   { id: 'CAPCLD1', code: 'CAPCLD1', title: 'Lab based on V/Vi', dateDisplay: '27-11-2026', examDateISO: '2026-11-27T14:00:00+05:30', endDateISO: '2026-11-27T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'practical', done: false, units: null, prep: 0, priority: 5 },
   { id: 'CAPCPF1', code: 'CAPCPF1', title: 'Minor Project', dateDisplay: '25-11-2026', examDateISO: '2026-11-25T14:00:00+05:30', endDateISO: '2026-11-25T17:30:00+05:30', reportingTime: '14:00', startTime: '14:00', endTime: '17:30', type: 'project', done: false, units: null, prep: 0, priority: 6 },
 ];
@@ -161,12 +161,11 @@ function computeCountdownData(course, nowMs) {
   const endMs = new Date(course.endDateISO).getTime();
   const todaySerial = getISTDateSerial(nowMs);
   const examSerial = getISTDateSerial(startMs);
-  const cutoffMs = examSerial + 12 * 60 * 60 * 1000 - IST_OFFSET_MS;
+  const cutoffMs = examSerial + 14 * 60 * 60 * 1000 - IST_OFFSET_MS;
   const diffMs = cutoffMs - nowMs;
 
   if (diffMs <= 0) {
-    if (nowMs < startMs) return { status: 'reporting', badgeText: 'Reporting Soon', badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40 animate-pulse', totalFormatted: formatCountdown(startMs - nowMs) };
-    if (nowMs <= endMs) return { status: 'live', badgeText: 'In Progress', badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 animate-pulse' };
+    if (nowMs <= endMs) return { status: 'live', badgeText: 'Exam Going On', badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 animate-pulse', totalFormatted: formatCountdown(endMs - nowMs) };
     return { status: 'passed', badgeText: 'Exam Passed', badgeClass: 'bg-slate-700/60 text-slate-400 border-slate-600/50' };
   }
 
@@ -193,7 +192,7 @@ function computeCountdownData(course, nowMs) {
   let examDayRow = null;
   if (calendarDayDiff <= 0) {
     todayRow = {
-      label: `Today (${formatSerialDate(examSerial, false) } · till 12 PM)`,
+      label: `Today (${formatSerialDate(examSerial, false)} · till 2 PM)`,
       timeText: `${pad2(hours)}hr : ${pad2(mins)}m : ${pad2(secs)}s`,
       isToday: true,
       isExamDay: true,
@@ -210,7 +209,7 @@ function computeCountdownData(course, nowMs) {
     for (let offset = 1; offset < calendarDayDiff; offset += 1) {
       intermediateRows.push({ label: `Day ${offset} (${formatSerialDate(todaySerial + offset * DAY_MS, false)})`, timeText: '24hr : 00m : 00s' });
     }
-    examDayRow = { label: `Exam Day (${formatSerialDate(examSerial, false)} · till 12 PM)`, timeText: '12hr : 00m : 00s', isExamDay: true };
+    examDayRow = { label: `Exam Day (${formatSerialDate(examSerial, false)} · till 2 PM)`, timeText: '14hr : 00m : 00s', isExamDay: true };
   }
 
   return { status: 'upcoming', badgeText, badgeClass, totalFormatted, todayRow, intermediateRows, examDayRow };
@@ -265,11 +264,8 @@ function CountdownPanel({ course, countdown, expanded, onToggleExpanded }) {
   if (countdown.status === 'passed') {
     return <div className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-slate-950/70 px-4 py-3"><span className="text-xs font-semibold text-slate-400">Exam Window Concluded</span><span className="font-mono text-xs text-slate-500">{course.dateDisplay} · {course.startTime} – {course.endTime}</span></div>;
   }
-  if (countdown.status === 'reporting') {
-    return <div className="flex items-center justify-between rounded-xl border border-amber-500/40 bg-amber-950/40 px-4 py-3"><span className="text-xs font-bold uppercase tracking-wider text-amber-300">12:00 PM Cutoff Reached</span><span className="font-mono text-xs text-amber-200">Reporting {course.reportingTime} · Starts {course.startTime} IST</span></div>;
-  }
   if (countdown.status === 'live') {
-    return <div className="flex items-center justify-between rounded-xl border border-cyan-500/40 bg-cyan-950/40 px-4 py-3"><span className="text-xs font-bold uppercase tracking-wider text-cyan-300">Exam Currently In Progress</span><span className="font-mono text-xs text-cyan-200">Ends at {course.endTime} IST</span></div>;
+    return <div className="flex items-center justify-between rounded-xl border border-cyan-500/40 bg-cyan-950/40 px-4 py-3"><span className="text-xs font-bold uppercase tracking-wider text-cyan-300">Exam Going On</span><span className="font-mono text-xs text-cyan-200">{countdown.totalFormatted} left · Ends at {course.endTime} IST</span></div>;
   }
 
   const hasMore = countdown.intermediateRows.length > 3;
@@ -279,7 +275,7 @@ function CountdownPanel({ course, countdown, expanded, onToggleExpanded }) {
   return (
     <div className="space-y-3 rounded-xl border border-slate-800/90 bg-slate-950/75 p-3.5">
       <div className="flex flex-col gap-2 border-b border-slate-800/80 pb-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total Time Remaining (till 12:00 PM)</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total Time Remaining (till 2:00 PM)</span>
         <div className="font-mono text-base font-extrabold tracking-tight text-cyan-300 sm:text-lg">{countdown.totalFormatted}</div>
       </div>
       <div>
@@ -482,7 +478,7 @@ function App() {
   const highPriorityCount = courses.filter((course) => !course.done && course.priority >= 7).length;
   const completedPercent = courses.length ? Math.round((doneCount / courses.length) * 100) : 0;
   const nextExam = courses
-    .filter((course) => course.examDateISO && !course.done && new Date(course.examDateISO).getTime() > nowMs)
+    .filter((course) => course.endDateISO && !course.done && new Date(course.endDateISO).getTime() > nowMs)
     .sort(compareChronological)[0];
   const nextCountdown = nextExam ? computeCountdownData(nextExam, nowMs) : null;
   const clockText = new Intl.DateTimeFormat('en-IN', {
@@ -676,7 +672,7 @@ function App() {
         <div className={`${panelClass} flex flex-col justify-between p-4 sm:p-5`}>
           <div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-indigo-400">Next Upcoming Exam</span><span className="rounded-lg border border-indigo-500/25 bg-indigo-500/15 px-2 py-0.5 font-mono text-xs text-indigo-300">{nextExam?.code ?? 'DONE'}</span></div>
           <div className="truncate text-base font-bold text-white">{nextExam?.title ?? 'No pending scheduled exams'}</div>
-          <div className="mt-2 font-mono text-sm font-bold tracking-tight text-cyan-300 sm:text-base">{nextCountdown ? (nextCountdown.status === 'reporting' ? `Reporting in ${nextCountdown.totalFormatted}` : nextCountdown.totalFormatted) : 'All clear!'}</div>
+          <div className="mt-2 font-mono text-sm font-bold tracking-tight text-cyan-300 sm:text-base">{nextCountdown ? (nextCountdown.status === 'live' ? `Exam Going On · ${nextCountdown.totalFormatted}` : nextCountdown.totalFormatted) : 'All clear!'}</div>
         </div>
         <div className={`${panelClass} flex flex-col justify-between p-4 sm:p-5`}>
           <div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">Overall Prep Readiness</span><span className="rounded-lg border border-emerald-500/25 bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">{avgPrep}%</span></div>
