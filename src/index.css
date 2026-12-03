@@ -63,15 +63,6 @@ input[type="range"].priority-slider::-moz-range-thumb {
   transition: transform 200ms ease, box-shadow 200ms ease, opacity 250ms ease, filter 250ms ease, border-color 200ms ease;
 }
 
-.completed-card {
-  filter: grayscale(100%);
-  opacity: 0.6;
-}
-
-.completed-card:hover {
-  opacity: 0.78;
-}
-
 .course-card.dragging {
   transform: scale(0.985);
   border-style: dashed;
