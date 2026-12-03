@@ -52,7 +52,7 @@ function cloneInitialCourses() {
 function loadSavedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { courses: cloneInitialCourses(), activeFilter: 'all', customOrderActive: false, expandedBreakdowns: {} };
+    if (!raw) return { courses: cloneInitialCourses(), activeFilter: 'all', customOrderActive: false, expandedBreakdowns: {}, expandedCards: {} };
 
     const saved = JSON.parse(raw);
     const baseById = new Map(INITIAL_COURSES.map((course) => [course.id, course]));
@@ -89,10 +89,11 @@ function loadSavedState() {
       activeFilter: ['all', 'pending', 'done'].includes(saved.activeFilter) ? saved.activeFilter : 'all',
       customOrderActive,
       expandedBreakdowns: saved.expandedBreakdowns && typeof saved.expandedBreakdowns === 'object' ? saved.expandedBreakdowns : {},
+      expandedCards: saved.expandedCards && typeof saved.expandedCards === 'object' ? saved.expandedCards : {},
     };
   } catch (error) {
     console.error('Error loading tracker state from localStorage:', error);
-    return { courses: cloneInitialCourses(), activeFilter: 'all', customOrderActive: false, expandedBreakdowns: {} };
+    return { courses: cloneInitialCourses(), activeFilter: 'all', customOrderActive: false, expandedBreakdowns: {}, expandedCards: {} };
   }
 }
 
@@ -231,6 +232,7 @@ function Icon({ name, className = 'h-4 w-4' }) {
     clock: <><circle cx="12" cy="12" r="9" /><path strokeLinecap="round" strokeLinejoin="round" d="M12 7v5l3 2" /></>,
     reset: <><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h5M20 20v-5h-5" /><path strokeLinecap="round" strokeLinejoin="round" d="M5.5 9A7 7 0 0 1 18 6l2 3M18.5 15A7 7 0 0 1 6 18l-2-3" /></>,
     drag: <path d="M8 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0m0 7a1 1 0 1 1-2 0 1 1 0 0 1 2 0m0 7a1 1 0 1 1-2 0 1 1 0 0 1 2 0m10-14a1 1 0 1 1-2 0 1 1 0 0 1 2 0m0 7a1 1 0 1 1-2 0 1 1 0 0 1 2 0m0 7a1 1 0 1 1-2 0 1 1 0 0 1 2 0" />,
+    chevron: <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />,
   };
   return <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
 }
@@ -315,7 +317,7 @@ function GapDivider({ previous, next }) {
   return <div className="flex items-center gap-3 px-2 py-1"><div className="h-px flex-1 bg-linear-to-r from-transparent via-indigo-500/35 to-indigo-500/35" /><span className="rounded-full border border-indigo-500/30 bg-slate-900/90 px-3 py-1 text-[11px] font-semibold text-indigo-200 shadow-sm"><Icon name="calendar" className="mr-1 inline h-3.5 w-3.5 text-indigo-400" />{gapDays} Gap {gapDays === 1 ? 'Day' : 'Days'} · {range}</span><div className="h-px flex-1 bg-linear-to-l from-transparent via-indigo-500/35 to-indigo-500/35" /></div>;
 }
 
-function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, onToggleUnit, onChangePriority, onTogglePrepDone, onToggleExamFinished, onMoveCourse, onDragReady, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, draggedCourseId, draggableCourseId, dropHint }) {
+function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, expanded, onToggleExpanded, onChangePrep, onToggleUnit, onChangePriority, onTogglePrepDone, onToggleExamFinished, onMoveCourse, onDragReady, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, draggedCourseId, draggableCourseId, dropHint }) {
   const countdown = computeCountdownData(course, nowMs);
   const priority = getPriorityMeta(course.priority);
   const sliderPct = ((course.priority - 1) / 9) * 100;
@@ -323,6 +325,14 @@ function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, o
   const isDragging = draggedCourseId === course.id;
   const dropPosition = dropHint?.id === course.id ? dropHint.position : null;
   const dropClass = dropPosition === 'before' ? 'drop-before' : dropPosition === 'after' ? 'drop-after' : '';
+  const summaryCountdownText = countdown.status === 'upcoming'
+    ? countdown.totalFormatted
+    : countdown.status === 'live'
+      ? `Exam Going On · ${countdown.totalFormatted} left`
+      : countdown.status === 'passed'
+        ? `Exam Passed · ${course.dateDisplay}`
+        : course.dateDisplay;
+
   return (
     <article
       draggable={draggableCourseId === course.id}
@@ -331,9 +341,9 @@ function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, o
       onDragOver={(event) => onDragOver(event, course)}
       onDragLeave={(event) => onDragLeave(event)}
       onDrop={(event) => onDrop(event, course.id, dropPosition)}
-      className={`course-card flex flex-col gap-4 rounded-2xl border p-4 shadow-xl sm:p-5 ${course.examFinished ? 'completed-card border-slate-700/70 bg-slate-900/60' : 'border-slate-800/90 bg-slate-900/85 hover:border-slate-700'} ${isDragging ? 'dragging' : ''} ${dropClass}`}
+      className={`course-card flex flex-col gap-3 rounded-2xl border p-4 shadow-xl sm:p-5 ${course.examFinished ? 'completed-card border-slate-700/70 bg-slate-900/60' : 'border-slate-800/90 bg-slate-900/85 hover:border-slate-700'} ${isDragging ? 'dragging' : ''} ${dropClass}`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
           {!course.examFinished && (
             <button
@@ -365,48 +375,75 @@ function CourseCard({ course, nowMs, expanded, onToggleExpanded, onChangePrep, o
             <h3 className={`mt-1.5 text-base font-bold leading-snug sm:text-lg ${course.examFinished ? 'text-slate-400 line-through' : 'text-white'}`}>{course.title}</h3>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => onTogglePrepDone(course.id)} aria-pressed={course.prepDone} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 ${course.prepDone ? 'border-cyan-500/40 bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
-            <Icon name="check" />Prep Done
-          </button>
-          <button type="button" onClick={() => onToggleExamFinished(course.id)} disabled={countdown.status === 'passed'} title={countdown.status === 'passed' ? 'Automatically marked finished after exam date passed' : undefined} aria-pressed={course.examFinished} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 ${course.examFinished ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 disabled:cursor-default disabled:hover:bg-emerald-500/20' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
-            <Icon name="check" />Exam Finished
-          </button>
+        <button
+          type="button"
+          onClick={() => onToggleCardExpanded(course.id)}
+          aria-expanded={cardExpanded}
+          aria-controls={`details-${course.id}`}
+          className={`${buttonBase} flex shrink-0 items-center gap-1.5 border-slate-700 bg-slate-800/90 px-3 py-2 text-slate-300 hover:bg-slate-700 hover:text-white`}
+        >
+          <span>{cardExpanded ? 'Hide Details' : 'Details'}</span>
+          <Icon name="chevron" className={`h-4 w-4 transition-transform duration-200 ${cardExpanded ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-2 rounded-xl border border-slate-800/80 bg-slate-950/60 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="flex flex-1 items-center gap-3">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Preparation progress for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}>
+            <div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} />
+          </div>
+          <span className="shrink-0 font-mono text-xs font-bold text-slate-200">{course.prep}%</span>
+        </div>
+        <div className={`shrink-0 font-mono text-xs font-bold ${countdown.status === 'passed' ? 'text-slate-400' : 'text-cyan-300'}`}>
+          {summaryCountdownText}
         </div>
       </div>
 
-      {course.examDateISO && <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-800/70 bg-slate-950/50 p-2.5 text-xs">
-        {[['Reporting', course.reportingTime], ['Start Time', course.startTime], ['End Time', course.endTime]].map(([label, value]) => <div key={label}><div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{label}</div><div className="mt-0.5 font-mono font-semibold text-slate-200">{value} IST</div></div>)}
-      </div>}
+      {cardExpanded && (
+        <div id={`details-${course.id}`} className="flex flex-col gap-4 border-t border-slate-800/80 pt-3">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button type="button" onClick={() => onTogglePrepDone(course.id)} aria-pressed={course.prepDone} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 ${course.prepDone ? 'border-cyan-500/40 bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
+              <Icon name="check" />Prep Done
+            </button>
+            <button type="button" onClick={() => onToggleExamFinished(course.id)} disabled={countdown.status === 'passed'} title={countdown.status === 'passed' ? 'Automatically marked finished after exam date passed' : undefined} aria-pressed={course.examFinished} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 ${course.examFinished ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 disabled:cursor-default disabled:hover:bg-emerald-500/20' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
+              <Icon name="check" />Exam Finished
+            </button>
+          </div>
 
-      <CountdownPanel course={course} countdown={countdown} expanded={expanded} onToggleExpanded={() => onToggleExpanded(course.id)} />
+          {course.examDateISO && <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-800/70 bg-slate-950/50 p-2.5 text-xs">
+            {[['Reporting', course.reportingTime], ['Start Time', course.startTime], ['End Time', course.endTime]].map(([label, value]) => <div key={label}><div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{label}</div><div className="mt-0.5 font-mono font-semibold text-slate-200">{value} IST</div></div>)}
+          </div>}
 
-      {isTheory && <div className="space-y-2.5 rounded-xl border border-slate-800/80 bg-slate-950/55 p-3.5">
-        <div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-200">Syllabus Units Covered</span><span className="font-mono font-bold text-emerald-300">{course.units.filter(Boolean).length}/5 Units · {course.prep}%</span></div>
-        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Units covered for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>
-        <div className="flex flex-wrap gap-2 pt-0.5" role="group" aria-label={`Units 1 to 5 for ${course.title}`}>
-          {course.units.map((checked, index) => <label key={index} className={`choice-label flex min-w-19.5 flex-1 cursor-pointer select-none items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all ${checked ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100 shadow-sm shadow-emerald-500/15' : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
-            <input type="checkbox" className="sr-only peer" checked={checked} onChange={(event) => onToggleUnit(course.id, index, event.target.checked)} />
-            <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-colors ${checked ? 'border-emerald-400 bg-emerald-500 text-slate-950' : 'border-slate-600 bg-slate-900 text-transparent'}`}><Icon name="check" className="h-3 w-3" /></span>Unit {index + 1}
-          </label>)}
+          <CountdownPanel course={course} countdown={countdown} expanded={expanded} onToggleExpanded={() => onToggleExpanded(course.id)} />
+
+          {isTheory && <div className="space-y-2.5 rounded-xl border border-slate-800/80 bg-slate-950/55 p-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-200">Syllabus Units Covered</span><span className="font-mono font-bold text-emerald-300">{course.units.filter(Boolean).length}/5 Units · {course.prep}%</span></div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Units covered for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>
+            <div className="flex flex-wrap gap-2 pt-0.5" role="group" aria-label={`Units 1 to 5 for ${course.title}`}>
+              {course.units.map((checked, index) => <label key={index} className={`choice-label flex min-w-19.5 flex-1 cursor-pointer select-none items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all ${checked ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100 shadow-sm shadow-emerald-500/15' : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
+                <input type="checkbox" className="sr-only peer" checked={checked} onChange={(event) => onToggleUnit(course.id, index, event.target.checked)} />
+                <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-colors ${checked ? 'border-emerald-400 bg-emerald-500 text-slate-950' : 'border-slate-600 bg-slate-900 text-transparent'}`}><Icon name="check" className="h-3 w-3" /></span>Unit {index + 1}
+              </label>)}
+            </div>
+          </div>}
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs"><span className="font-semibold text-slate-300">Preparation Level {isTheory && <span className="font-normal text-slate-500">(synced with Units 1–5)</span>}</span><span className="font-mono font-bold text-indigo-300">{course.prep}% Ready</span></div>
+            {!isTheory && <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Preparation level for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>}
+            <div className="grid grid-cols-3 gap-1.5 pt-0.5 sm:grid-cols-6" role="radiogroup" aria-label={`Preparation level for ${course.title}`}>
+              {PREP_LEVELS.map((level) => <label key={level.value} className={`choice-label min-w-16.5 flex-1 cursor-pointer select-none rounded-xl border px-1.5 py-2 text-center transition-all ${course.prep === level.value ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100 shadow-sm shadow-indigo-500/20' : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
+                <input type="radio" name={`prep-${course.id}`} value={level.value} className="sr-only" checked={course.prep === level.value} onChange={() => onChangePrep(course.id, level.value)} />
+                <div className="font-mono text-xs font-bold leading-none">{level.value}%</div><div className="mt-1 truncate text-[10px] opacity-90">{level.label}</div>
+              </label>)}
+            </div>
+          </div>
+
+          <div className="space-y-2 border-t border-slate-800/80 pt-2.5">
+            <div className="flex items-center justify-between text-xs"><label htmlFor={`priority-${course.id}`} className="font-semibold text-slate-300">Study Priority</label><span className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-bold ${priority.badge}`}>{course.priority}/10 · {priority.label}</span></div>
+            <input id={`priority-${course.id}`} type="range" min="1" max="10" step="1" value={course.priority} onChange={(event) => onChangePriority(course.id, Number(event.target.value))} className="priority-slider w-full cursor-pointer" style={{ '--thumb-color': priority.hex, background: `linear-gradient(to right, ${priority.hex} 0%, ${priority.hex} ${sliderPct}%, #1e293b ${sliderPct}%, #1e293b 100%)` }} />
+          </div>
         </div>
-      </div>}
-
-      <div className="space-y-2">
-        <div className="flex items-center justify-between text-xs"><span className="font-semibold text-slate-300">Preparation Level {isTheory && <span className="font-normal text-slate-500">(synced with Units 1–5)</span>}</span><span className="font-mono font-bold text-indigo-300">{course.prep}% Ready</span></div>
-        {!isTheory && <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Preparation level for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>}
-        <div className="grid grid-cols-3 gap-1.5 pt-0.5 sm:grid-cols-6" role="radiogroup" aria-label={`Preparation level for ${course.title}`}>
-          {PREP_LEVELS.map((level) => <label key={level.value} className={`choice-label min-w-16.5 flex-1 cursor-pointer select-none rounded-xl border px-1.5 py-2 text-center transition-all ${course.prep === level.value ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100 shadow-sm shadow-indigo-500/20' : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
-            <input type="radio" name={`prep-${course.id}`} value={level.value} className="sr-only" checked={course.prep === level.value} onChange={() => onChangePrep(course.id, level.value)} />
-            <div className="font-mono text-xs font-bold leading-none">{level.value}%</div><div className="mt-1 truncate text-[10px] opacity-90">{level.label}</div>
-          </label>)}
-        </div>
-      </div>
-
-      <div className="space-y-2 border-t border-slate-800/80 pt-2.5">
-        <div className="flex items-center justify-between text-xs"><label htmlFor={`priority-${course.id}`} className="font-semibold text-slate-300">Study Priority</label><span className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-bold ${priority.badge}`}>{course.priority}/10 · {priority.label}</span></div>
-        <input id={`priority-${course.id}`} type="range" min="1" max="10" step="1" value={course.priority} onChange={(event) => onChangePriority(course.id, Number(event.target.value))} className="priority-slider w-full cursor-pointer" style={{ '--thumb-color': priority.hex, background: `linear-gradient(to right, ${priority.hex} 0%, ${priority.hex} ${sliderPct}%, #1e293b ${sliderPct}%, #1e293b 100%)` }} />
-      </div>
+      )}
     </article>
   );
 }
@@ -417,6 +454,7 @@ function App() {
   const [activeFilter, setActiveFilter] = useState(savedState.activeFilter);
   const [customOrderActive, setCustomOrderActive] = useState(savedState.customOrderActive);
   const [expandedBreakdowns, setExpandedBreakdowns] = useState(savedState.expandedBreakdowns);
+  const [expandedCards, setExpandedCards] = useState(savedState.expandedCards);
   const [nowMs, setNowMs] = useState(Date.now());
   const [isResetOpen, setIsResetOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
@@ -458,12 +496,13 @@ function App() {
         activeFilter,
         customOrderActive,
         expandedBreakdowns,
+        expandedCards,
         courses: courses.map(({ id, prepDone, examFinished, units, prep, priority }) => ({ id, prepDone, examFinished, units, prep, priority })),
       }));
     } catch (error) {
       console.error('Error saving tracker state to localStorage:', error);
     }
-  }, [activeFilter, courses, customOrderActive, expandedBreakdowns]);
+  }, [activeFilter, courses, customOrderActive, expandedBreakdowns, expandedCards]);
 
   useEffect(() => {
     if (!toastVisible) return undefined;
@@ -562,6 +601,10 @@ function App() {
     setExpandedBreakdowns((current) => ({ ...current, [id]: !current[id] }));
   }
 
+  function toggleCardExpanded(id) {
+    setExpandedCards((current) => ({ ...current, [id]: !current[id] }));
+  }
+
   function resetTimeline() {
     setCourses((current) => [...current].sort(compareChronological));
     setCustomOrderActive(false);
@@ -578,6 +621,7 @@ function App() {
     setActiveFilter('all');
     setCustomOrderActive(false);
     setExpandedBreakdowns({});
+    setExpandedCards({});
     setIsResetOpen(false);
     showToast('All data reset to defaults');
   }
@@ -667,6 +711,7 @@ function App() {
   }
 
   const cardHandlers = {
+    onToggleCardExpanded: toggleCardExpanded,
     onToggleExpanded: toggleExpanded,
     onChangePrep: changePrep,
     onToggleUnit: toggleUnit,
@@ -741,18 +786,18 @@ function App() {
         {showPending && (scheduledPending.length > 0 || activeFilter === 'all' || unscheduledPending.length > 0) && <section aria-labelledby="scheduled-heading">
           <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="h-2.5 w-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.6)]" /><h2 id="scheduled-heading" className="text-sm font-bold uppercase tracking-wider text-slate-200 sm:text-base">Upcoming Scheduled Exams</h2><span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-xs text-cyan-300">{scheduledPending.length}</span></div><span className="hidden text-xs text-slate-500 sm:inline">{customOrderActive ? 'Custom manual order' : 'Ordered soonest first'}</span></div>
           <div className="space-y-4">
-            {scheduledPending.length === 0 ? <div className="rounded-2xl border border-slate-800/80 bg-slate-900/50 py-8 text-center text-sm text-slate-400">All scheduled written exams are marked done!</div> : scheduledPending.map((course, index) => <div key={course.id} className="space-y-4"><CourseCard course={course} nowMs={nowMs} expanded={Boolean(expandedBreakdowns[course.id])} {...cardHandlers} />{index < scheduledPending.length - 1 && <GapDivider previous={course} next={scheduledPending[index + 1]} />}</div>)}
+            {scheduledPending.length === 0 ? <div className="rounded-2xl border border-slate-800/80 bg-slate-900/50 py-8 text-center text-sm text-slate-400">All scheduled written exams are marked done!</div> : scheduledPending.map((course, index) => <div key={course.id} className="space-y-4"><CourseCard course={course} nowMs={nowMs} cardExpanded={Boolean(expandedCards[course.id])} expanded={Boolean(expandedBreakdowns[course.id])} {...cardHandlers} />{index < scheduledPending.length - 1 && <GapDivider previous={course} next={scheduledPending[index + 1]} />}</div>)}
           </div>
         </section>}
 
         {showPending && unscheduledPending.length > 0 && <section aria-labelledby="unscheduled-heading">
           <div className="mb-4 flex items-center gap-2.5 border-t border-slate-800/80 pt-4"><span className="h-2.5 w-2.5 rounded-full bg-violet-400 shadow-[0_0_10px_rgba(167,139,250,0.6)]" /><h2 id="unscheduled-heading" className="text-sm font-bold uppercase tracking-wider text-slate-200 sm:text-base">Practical &amp; Project</h2><span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-xs text-violet-300">{unscheduledPending.length}</span></div>
-          <div className="space-y-4">{unscheduledPending.map((course) => <CourseCard key={course.id} course={course} nowMs={nowMs} expanded={Boolean(expandedBreakdowns[course.id])} {...cardHandlers} />)}</div>
+          <div className="space-y-4">{unscheduledPending.map((course) => <CourseCard key={course.id} course={course} nowMs={nowMs} cardExpanded={Boolean(expandedCards[course.id])} expanded={Boolean(expandedBreakdowns[course.id])} {...cardHandlers} />)}</div>
         </section>}
 
         {showCompleted && completedCourses.length > 0 && <section aria-labelledby="completed-heading">
           <div className="mb-4 flex items-center gap-2.5 border-t border-slate-800/80 pt-4"><span className="h-2.5 w-2.5 rounded-full bg-slate-400" /><h2 id="completed-heading" className="text-sm font-bold uppercase tracking-wider text-slate-400">Completed</h2><span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-xs text-slate-400">{completedCourses.length}</span></div>
-          <div className="space-y-4">{completedCourses.map((course) => <CourseCard key={course.id} course={course} nowMs={nowMs} expanded={Boolean(expandedBreakdowns[course.id])} {...cardHandlers} />)}</div>
+          <div className="space-y-4">{completedCourses.map((course) => <CourseCard key={course.id} course={course} nowMs={nowMs} cardExpanded={Boolean(expandedCards[course.id])} expanded={Boolean(expandedBreakdowns[course.id])} {...cardHandlers} />)}</div>
         </section>}
 
         {(showEmptyDone || showEmptyPending) && <div className="rounded-2xl border border-slate-800/80 bg-slate-900/50 py-12 text-center text-sm font-medium text-slate-400">{showEmptyDone ? 'No completed courses yet. Click "Exam Finished" on any subject to move it here.' : 'All courses are completed! Great job!'}</div>}
