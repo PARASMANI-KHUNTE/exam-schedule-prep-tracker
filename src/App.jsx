@@ -54,6 +54,7 @@ function cloneInitialCourses() {
     examFinished: Boolean(course.examFinished) || isExamPassed(course, nowMs),
     internalMarks: '',
     semMarks: '',
+    marks100: '',
     units: Array.isArray(course.units) ? [...course.units] : null,
   })).sort(compareChronological);
 }
@@ -82,6 +83,7 @@ function loadSavedState() {
           examFinished: Boolean(item.examFinished ?? item.done) || isExamPassed(base),
           internalMarks: normalizeMarks(item.internalMarks, 30),
           semMarks: normalizeMarks(item.semMarks, 70),
+          marks100: normalizeMarks(item.marks100, 100),
           units,
           prep: base.type === 'theory'
             ? units.filter(Boolean).length * 20
@@ -92,7 +94,7 @@ function loadSavedState() {
       });
     }
 
-    baseById.forEach((course) => courses.push({ ...course, prepDone: Boolean(course.prepDone), examFinished: Boolean(course.examFinished) || isExamPassed(course), internalMarks: '', semMarks: '', units: Array.isArray(course.units) ? [...course.units] : null }));
+    baseById.forEach((course) => courses.push({ ...course, prepDone: Boolean(course.prepDone), examFinished: Boolean(course.examFinished) || isExamPassed(course), internalMarks: '', semMarks: '', marks100: '', units: Array.isArray(course.units) ? [...course.units] : null }));
     const customOrderActive = Boolean(saved.customOrderActive);
     if (!customOrderActive) courses.sort(compareChronological);
     return {
@@ -385,15 +387,18 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChang
   const prepVibe = getPrepVibe(course.prep);
   const sliderPct = ((course.priority - 1) / 9) * 100;
   const isTheory = course.type === 'theory';
+  const isSingleMarks = !isTheory;
   const isDragging = draggedCourseId === course.id;
   const dropPosition = dropHint?.id === course.id ? dropHint.position : null;
   const dropClass = dropPosition === 'before' ? 'drop-before' : dropPosition === 'after' ? 'drop-after' : '';
   const hasInternal = course.internalMarks !== '' && course.internalMarks !== null && course.internalMarks !== undefined;
   const hasSem = course.semMarks !== '' && course.semMarks !== null && course.semMarks !== undefined;
+  const hasSingle = course.marks100 !== '' && course.marks100 !== null && course.marks100 !== undefined;
   const internalVal = hasInternal ? Number(course.internalMarks) : 0;
   const semVal = hasSem ? Number(course.semMarks) : 0;
-  const totalMarks = Math.round((internalVal + semVal) * 100) / 100;
-  const hasAnyMarks = hasInternal || hasSem;
+  const singleVal = hasSingle ? Number(course.marks100) : 0;
+  const totalMarks = isSingleMarks ? singleVal : Math.round((internalVal + semVal) * 100) / 100;
+  const hasAnyMarks = isSingleMarks ? hasSingle : (hasInternal || hasSem);
   const summaryCountdownText = countdown.status === 'upcoming'
     ? countdown.totalFormatted
     : countdown.status === 'live'
@@ -473,10 +478,10 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChang
       {cardExpanded && (
         <div id={`details-${course.id}`} className="flex flex-col gap-4 border-t border-slate-800/80 pt-3">
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <button type="button" onClick={() => onTogglePrepDone(course.id)} aria-pressed={course.prepDone} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 ${course.prepDone ? 'border-cyan-500/40 bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
+            <button type="button" onClick={() => onTogglePrepDone(course.id)} disabled={course.examFinished} aria-pressed={course.prepDone} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 disabled:cursor-not-allowed disabled:opacity-50 ${course.prepDone ? 'border-cyan-500/40 bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
               <Icon name="check" />Prep Done
             </button>
-            <button type="button" onClick={() => onToggleExamFinished(course.id)} disabled={countdown.status === 'passed'} title={countdown.status === 'passed' ? 'Automatically marked finished after exam date passed' : undefined} aria-pressed={course.examFinished} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 ${course.examFinished ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 disabled:cursor-default disabled:hover:bg-emerald-500/20' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
+            <button type="button" onClick={() => onToggleExamFinished(course.id)} disabled={course.examFinished} title={course.examFinished ? 'Card locked after exam finished' : undefined} aria-pressed={course.examFinished} className={`${buttonBase} flex shrink-0 items-center gap-1.5 px-3 py-2 disabled:cursor-not-allowed ${course.examFinished ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300 opacity-70' : 'border-slate-700 bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>
               <Icon name="check" />Exam Finished
             </button>
           </div>
@@ -487,88 +492,114 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChang
 
           <CountdownPanel course={course} countdown={countdown} />
 
-          {isTheory && <div className="space-y-2.5 rounded-xl border border-slate-800/80 bg-slate-950/55 p-3.5">
-            <div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-200">Syllabus Units Covered</span><span className="font-mono font-bold text-emerald-300">{course.units.filter(Boolean).length}/5 Units · {course.prep}%</span></div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Units covered for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>
-            <div className="flex flex-wrap gap-2 pt-0.5" role="group" aria-label={`Units 1 to 5 for ${course.title}`}>
-              {course.units.map((checked, index) => <label key={index} className={`choice-label flex min-w-19.5 flex-1 cursor-pointer select-none items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all ${checked ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100 shadow-sm shadow-emerald-500/15' : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
-                <input type="checkbox" className="sr-only peer" checked={checked} onChange={(event) => onToggleUnit(course.id, index, event.target.checked)} />
-                <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-colors ${checked ? 'border-emerald-400 bg-emerald-500 text-slate-950' : 'border-slate-600 bg-slate-900 text-transparent'}`}><Icon name="check" className="h-3 w-3" /></span>Unit {index + 1}
-              </label>)}
-            </div>
-          </div>}
+          <div className={`flex flex-col gap-4 ${course.examFinished ? 'pointer-events-none select-none opacity-50' : ''}`} aria-disabled={course.examFinished}>
+            {isTheory && <div className="space-y-2.5 rounded-xl border border-slate-800/80 bg-slate-950/55 p-3.5">
+              <div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-200">Syllabus Units Covered</span><span className="font-mono font-bold text-emerald-300">{course.units.filter(Boolean).length}/5 Units · {course.prep}%</span></div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Units covered for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>
+              <div className="flex flex-wrap gap-2 pt-0.5" role="group" aria-label={`Units 1 to 5 for ${course.title}`}>
+                {course.units.map((checked, index) => <label key={index} className={`choice-label flex min-w-19.5 flex-1 select-none items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all ${course.examFinished ? 'cursor-not-allowed' : 'cursor-pointer'} ${checked ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100 shadow-sm shadow-emerald-500/15' : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
+                  <input type="checkbox" className="sr-only peer" disabled={course.examFinished} checked={checked} onChange={(event) => onToggleUnit(course.id, index, event.target.checked)} />
+                  <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-colors ${checked ? 'border-emerald-400 bg-emerald-500 text-slate-950' : 'border-slate-600 bg-slate-900 text-transparent'}`}><Icon name="check" className="h-3 w-3" /></span>Unit {index + 1}
+                </label>)}
+              </div>
+            </div>}
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs"><span className="font-semibold text-slate-300">Preparation Level {isTheory && <span className="font-normal text-slate-500">(synced with Units 1–5)</span>}</span><span className="font-mono font-bold text-indigo-300">{course.prep}% Ready</span></div>
-            {!isTheory && <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Preparation level for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>}
-            <div className="grid grid-cols-3 gap-1.5 pt-0.5 sm:grid-cols-6" role="radiogroup" aria-label={`Preparation level for ${course.title}`}>
-              {PREP_LEVELS.map((level) => <label key={level.value} className={`choice-label min-w-16.5 flex-1 cursor-pointer select-none rounded-xl border px-1.5 py-2 text-center transition-all ${course.prep === level.value ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100 shadow-sm shadow-indigo-500/20' : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
-                <input type="radio" name={`prep-${course.id}`} value={level.value} className="sr-only" checked={course.prep === level.value} onChange={() => onChangePrep(course.id, level.value)} />
-                <div className="font-mono text-xs font-bold leading-none">{level.value}%</div><div className="mt-1 truncate text-[10px] opacity-90">{level.label}</div>
-              </label>)}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs"><span className="font-semibold text-slate-300">Preparation Level {isTheory && <span className="font-normal text-slate-500">(synced with Units 1–5)</span>}</span><span className="font-mono font-bold text-indigo-300">{course.prep}% Ready</span></div>
+              {!isTheory && <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Preparation level for ${course.title}`} aria-valuenow={course.prep} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} /></div>}
+              <div className="grid grid-cols-3 gap-1.5 pt-0.5 sm:grid-cols-6" role="radiogroup" aria-label={`Preparation level for ${course.title}`}>
+                {PREP_LEVELS.map((level) => <label key={level.value} className={`choice-label min-w-16.5 flex-1 select-none rounded-xl border px-1.5 py-2 text-center transition-all ${course.examFinished ? 'cursor-not-allowed' : 'cursor-pointer'} ${course.prep === level.value ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100 shadow-sm shadow-indigo-500/20' : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}>
+                  <input type="radio" name={`prep-${course.id}`} value={level.value} className="sr-only" disabled={course.examFinished} checked={course.prep === level.value} onChange={() => onChangePrep(course.id, level.value)} />
+                  <div className="font-mono text-xs font-bold leading-none">{level.value}%</div><div className="mt-1 truncate text-[10px] opacity-90">{level.label}</div>
+                </label>)}
+              </div>
             </div>
-          </div>
 
-          <div className="space-y-2 border-t border-slate-800/80 pt-2.5">
-            <div className="flex items-center justify-between text-xs"><label htmlFor={`priority-${course.id}`} className="font-semibold text-slate-300">Study Priority</label><span className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-bold ${priority.badge}`}>{course.priority}/10 · {priority.label}</span></div>
-            <input id={`priority-${course.id}`} type="range" min="1" max="10" step="1" value={course.priority} onChange={(event) => onChangePriority(course.id, Number(event.target.value))} className="priority-slider w-full cursor-pointer" style={{ '--thumb-color': priority.hex, background: `linear-gradient(to right, ${priority.hex} 0%, ${priority.hex} ${sliderPct}%, #1e293b ${sliderPct}%, #1e293b 100%)` }} />
+            <div className="space-y-2 border-t border-slate-800/80 pt-2.5">
+              <div className="flex items-center justify-between text-xs"><label htmlFor={`priority-${course.id}`} className="font-semibold text-slate-300">Study Priority</label><span className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-bold ${priority.badge}`}>{course.priority}/10 · {priority.label}</span></div>
+              <input id={`priority-${course.id}`} type="range" min="1" max="10" step="1" disabled={course.examFinished} value={course.priority} onChange={(event) => onChangePriority(course.id, Number(event.target.value))} className="priority-slider w-full cursor-pointer disabled:cursor-not-allowed" style={{ '--thumb-color': priority.hex, background: `linear-gradient(to right, ${priority.hex} 0%, ${priority.hex} ${sliderPct}%, #1e293b ${sliderPct}%, #1e293b 100%)` }} />
+            </div>
           </div>
 
           {course.examFinished && (
-            <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3.5">
+            <div className="space-y-3 rounded-2xl border-2 border-emerald-400/70 bg-linear-to-br from-emerald-950/95 via-teal-950/85 to-slate-900/95 p-4 shadow-lg shadow-emerald-950/40">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">Add Marks</span>
-                <span className="rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-200">
-                  {internalVal}/30 + {semVal}/70 = {totalMarks}/100 ({totalMarks}%)
+                <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-200">Add Marks</span>
+                <span className="rounded-full border border-emerald-400/50 bg-emerald-500/25 px-3 py-0.5 font-mono text-xs font-bold text-emerald-100">
+                  {isSingleMarks
+                    ? `${totalMarks}/100 (${totalMarks}%)`
+                    : `${internalVal}/30 + ${semVal}/70 = ${totalMarks}/100 (${totalMarks}%)`}
                 </span>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3">
-                  <label htmlFor={`internal-${course.id}`} className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Section 1 · Internal Exam (Out of 30)
+              {isSingleMarks ? (
+                <div className="rounded-xl border border-emerald-500/35 bg-slate-950/70 p-3">
+                  <label htmlFor={`marks100-${course.id}`} className="block text-[11px] font-semibold uppercase tracking-wider text-emerald-200/90">
+                    {course.type === 'practical' ? 'Practical / Lab Marks (Out of 100)' : 'Minor Project Marks (Out of 100)'}
                   </label>
                   <div className="mt-2 flex items-center gap-2">
                     <input
-                      id={`internal-${course.id}`}
+                      id={`marks100-${course.id}`}
                       type="number"
                       min="0"
-                      max="30"
+                      max="100"
                       step="0.5"
                       placeholder="0"
-                      value={course.internalMarks}
-                      onChange={(event) => onChangeMarks(course.id, 'internalMarks', event.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-sm font-semibold text-white outline-none focus:border-emerald-400"
+                      value={course.marks100}
+                      onChange={(event) => onChangeMarks(course.id, 'marks100', event.target.value)}
+                      className="w-full rounded-lg border border-emerald-500/40 bg-slate-900 px-3 py-1.5 font-mono text-sm font-semibold text-white outline-none focus:border-emerald-300"
                     />
-                    <span className="shrink-0 font-mono text-xs font-semibold text-slate-400">/ 30</span>
+                    <span className="shrink-0 font-mono text-xs font-semibold text-emerald-300">/ 100</span>
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3">
-                  <label htmlFor={`sem-${course.id}`} className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Section 2 · Sem Exam (Out of 70)
-                  </label>
-                  <div className="mt-2 flex items-center gap-2">
-                    <input
-                      id={`sem-${course.id}`}
-                      type="number"
-                      min="0"
-                      max="70"
-                      step="0.5"
-                      placeholder="0"
-                      value={course.semMarks}
-                      onChange={(event) => onChangeMarks(course.id, 'semMarks', event.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-sm font-semibold text-white outline-none focus:border-emerald-400"
-                    />
-                    <span className="shrink-0 font-mono text-xs font-semibold text-slate-400">/ 70</span>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-emerald-500/35 bg-slate-950/70 p-3">
+                    <label htmlFor={`internal-${course.id}`} className="block text-[11px] font-semibold uppercase tracking-wider text-emerald-200/90">
+                      Section 1 · Internal Exam (Out of 30)
+                    </label>
+                    <div className="mt-2 flex items-center gap-2">
+                      <input
+                        id={`internal-${course.id}`}
+                        type="number"
+                        min="0"
+                        max="30"
+                        step="0.5"
+                        placeholder="0"
+                        value={course.internalMarks}
+                        onChange={(event) => onChangeMarks(course.id, 'internalMarks', event.target.value)}
+                        className="w-full rounded-lg border border-emerald-500/40 bg-slate-900 px-3 py-1.5 font-mono text-sm font-semibold text-white outline-none focus:border-emerald-300"
+                      />
+                      <span className="shrink-0 font-mono text-xs font-semibold text-emerald-300">/ 30</span>
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-emerald-500/35 bg-slate-950/70 p-3">
+                    <label htmlFor={`sem-${course.id}`} className="block text-[11px] font-semibold uppercase tracking-wider text-emerald-200/90">
+                      Section 2 · Sem Exam (Out of 70)
+                    </label>
+                    <div className="mt-2 flex items-center gap-2">
+                      <input
+                        id={`sem-${course.id}`}
+                        type="number"
+                        min="0"
+                        max="70"
+                        step="0.5"
+                        placeholder="0"
+                        value={course.semMarks}
+                        onChange={(event) => onChangeMarks(course.id, 'semMarks', event.target.value)}
+                        className="w-full rounded-lg border border-emerald-500/40 bg-slate-900 px-3 py-1.5 font-mono text-sm font-semibold text-white outline-none focus:border-emerald-300"
+                      />
+                      <span className="shrink-0 font-mono text-xs font-semibold text-emerald-300">/ 70</span>
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-400">Total Percentage</span>
-                  <span className="font-mono font-bold text-emerald-300">{totalMarks}%</span>
+                  <span className="font-medium text-emerald-100/80">Total Percentage</span>
+                  <span className="font-mono font-bold text-emerald-200">{totalMarks}%</span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Total marks percentage for ${course.title}`} aria-valuenow={totalMarks} aria-valuemin={0} aria-valuemax={100}>
-                  <div className="h-full rounded-full bg-linear-to-r from-cyan-400 to-emerald-400 transition-all duration-300" style={{ width: `${Math.min(100, totalMarks)}%` }} />
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-900/90" role="progressbar" aria-label={`Total marks percentage for ${course.title}`} aria-valuenow={totalMarks} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-full rounded-full bg-linear-to-r from-cyan-400 via-teal-300 to-emerald-400 transition-all duration-300" style={{ width: `${Math.min(100, totalMarks)}%` }} />
                 </div>
               </div>
             </div>
@@ -626,7 +657,7 @@ function App() {
         activeFilter,
         customOrderActive,
         expandedCards,
-        courses: courses.map(({ id, prepDone, examFinished, internalMarks, semMarks, units, prep, priority }) => ({ id, prepDone, examFinished, internalMarks, semMarks, units, prep, priority })),
+        courses: courses.map(({ id, prepDone, examFinished, internalMarks, semMarks, marks100, units, prep, priority }) => ({ id, prepDone, examFinished, internalMarks, semMarks, marks100, units, prep, priority })),
       }));
     } catch (error) {
       console.error('Error saving tracker state to localStorage:', error);
@@ -716,7 +747,7 @@ function App() {
   }
 
   function changeMarks(id, field, rawValue) {
-    const max = field === 'internalMarks' ? 30 : 70;
+    const max = field === 'internalMarks' ? 30 : field === 'semMarks' ? 70 : 100;
     const value = normalizeMarks(rawValue, max);
     updateCourse(id, (course) => ({ ...course, [field]: value }));
   }
