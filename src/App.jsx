@@ -159,7 +159,50 @@ function getPrepGradient(prep) {
   if (prep >= 60) return 'from-indigo-500 to-cyan-400';
   if (prep >= 40) return 'from-blue-500 to-indigo-400';
   if (prep >= 20) return 'from-amber-500 to-orange-400';
-  return 'from-slate-600 to-slate-500';
+  return 'from-rose-500 to-slate-500';
+}
+
+function getPrepVibe(prep) {
+  if (prep >= 100) {
+    return {
+      label: 'Mastered',
+      card: 'border-emerald-500/50 bg-linear-to-br from-slate-900/95 via-slate-900/90 to-emerald-950/30 hover:border-emerald-400/70 shadow-emerald-950/25',
+      badge: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+    };
+  }
+  if (prep >= 80) {
+    return {
+      label: 'Almost Ready',
+      card: 'border-cyan-500/45 bg-linear-to-br from-slate-900/95 via-slate-900/90 to-cyan-950/30 hover:border-cyan-400/65 shadow-cyan-950/20',
+      badge: 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300',
+    };
+  }
+  if (prep >= 60) {
+    return {
+      label: 'Halfway',
+      card: 'border-indigo-500/40 bg-linear-to-br from-slate-900/95 via-slate-900/90 to-indigo-950/30 hover:border-indigo-400/60',
+      badge: 'border-indigo-500/40 bg-indigo-500/15 text-indigo-300',
+    };
+  }
+  if (prep >= 40) {
+    return {
+      label: 'Basics',
+      card: 'border-blue-500/35 bg-linear-to-br from-slate-900/95 via-slate-900/90 to-blue-950/25 hover:border-blue-400/55',
+      badge: 'border-blue-500/35 bg-blue-500/15 text-blue-300',
+    };
+  }
+  if (prep >= 20) {
+    return {
+      label: 'Started',
+      card: 'border-amber-500/35 bg-linear-to-br from-slate-900/95 via-slate-900/90 to-amber-950/25 hover:border-amber-400/55',
+      badge: 'border-amber-500/35 bg-amber-500/15 text-amber-300',
+    };
+  }
+  return {
+    label: 'Not Started',
+    card: 'border-rose-500/35 bg-linear-to-br from-slate-900/95 via-slate-900/90 to-rose-950/25 hover:border-rose-400/55 shadow-rose-950/20',
+    badge: 'border-rose-500/35 bg-rose-500/15 text-rose-300',
+  };
 }
 
 function computeCountdownData(course, nowMs) {
@@ -179,50 +222,45 @@ function computeCountdownData(course, nowMs) {
     return { status: 'passed', badgeText: 'Exam Passed', badgeClass: 'bg-slate-700/60 text-slate-400 border-slate-600/50' };
   }
 
-  const totalSec = Math.floor(diffMs / 1000);
-  const hours = Math.floor((totalSec % 86400) / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
   const totalFormatted = formatCountdown(diffMs);
-  const daysLeftCeil = Math.ceil(diffMs / DAY_MS);
   const calendarDayDiff = Math.round((examSerial - todaySerial) / DAY_MS);
-  let badgeText = daysLeftCeil === 1 ? '1 Day Left' : `${daysLeftCeil} Days Left`;
+  let badgeText = calendarDayDiff === 1 ? '1 Day Left' : `${calendarDayDiff} Days Left`;
   let badgeClass = 'bg-blue-500/15 text-blue-300 border-blue-500/35';
-  if (calendarDayDiff === 0) {
+  if (calendarDayDiff <= 0) {
     badgeText = 'Exam Today!';
     badgeClass = 'bg-rose-500/20 text-rose-300 border-rose-500/45';
-  } else if (daysLeftCeil <= 3) {
+  } else if (calendarDayDiff <= 3) {
     badgeClass = 'bg-rose-500/15 text-rose-300 border-rose-500/35';
-  } else if (daysLeftCeil <= 7) {
+  } else if (calendarDayDiff <= 7) {
     badgeClass = 'bg-amber-500/15 text-amber-300 border-amber-500/35';
   }
 
-  let todayRow;
-  const intermediateRows = [];
-  let examDayRow = null;
+  const windowStartMs = todaySerial - IST_OFFSET_MS;
+  const totalWindowMs = Math.max(1, cutoffMs - windowStartMs);
+  const timelineProgressPct = Math.max(0, Math.min(100, ((nowMs - windowStartMs) / totalWindowMs) * 100));
+  const timelineNodes = [];
   if (calendarDayDiff <= 0) {
-    todayRow = {
-      label: `Today (${formatSerialDate(examSerial, false)} · till 2 PM)`,
-      timeText: `${pad2(hours)}hr : ${pad2(mins)}m : ${pad2(secs)}s`,
-      isToday: true,
-      isExamDay: true,
-    };
+    timelineNodes.push(
+      { label: formatSerialDate(todaySerial, false), subLabel: '00:00', positionPct: 0, passed: true, isExamDay: false },
+      { label: '2:00 PM', subLabel: 'Exam', positionPct: 100, passed: false, isExamDay: true },
+    );
   } else {
-    const nextISTMidnightMs = todaySerial + DAY_MS - IST_OFFSET_MS;
-    const secLeftToday = Math.max(0, Math.floor((nextISTMidnightMs - nowMs) / 1000));
-    todayRow = {
-      label: `Today (${formatSerialDate(todaySerial, false)})`,
-      timeText: `${pad2(Math.floor(secLeftToday / 3600))}hr : ${pad2(Math.floor((secLeftToday % 3600) / 60))}m : ${pad2(secLeftToday % 60)}s`,
-      isToday: true,
-      isExamDay: false,
-    };
-    for (let offset = 1; offset < calendarDayDiff; offset += 1) {
-      intermediateRows.push({ label: `Day ${offset} (${formatSerialDate(todaySerial + offset * DAY_MS, false)})`, timeText: '24hr : 00m : 00s' });
+    for (let offset = 0; offset <= calendarDayDiff; offset += 1) {
+      const serial = todaySerial + offset * DAY_MS;
+      const isExamDay = offset === calendarDayDiff;
+      const nodeTimeMs = isExamDay ? cutoffMs : serial - IST_OFFSET_MS;
+      const positionPct = Math.max(0, Math.min(100, ((nodeTimeMs - windowStartMs) / totalWindowMs) * 100));
+      timelineNodes.push({
+        label: formatSerialDate(serial, false),
+        subLabel: isExamDay ? '2 PM' : offset === 0 ? 'Today' : '',
+        positionPct,
+        passed: nowMs >= nodeTimeMs,
+        isExamDay,
+      });
     }
-    examDayRow = { label: `Exam Day (${formatSerialDate(examSerial, false)} · till 2 PM)`, timeText: '14hr : 00m : 00s', isExamDay: true };
   }
 
-  return { status: 'upcoming', badgeText, badgeClass, totalFormatted, todayRow, intermediateRows, examDayRow };
+  return { status: 'upcoming', badgeText, badgeClass, totalFormatted, timelineProgressPct, timelineNodes };
 }
 
 function Icon({ name, className = 'h-4 w-4' }) {
@@ -245,22 +283,7 @@ function ProgressBar({ value, completed = false, label = 'Progress' }) {
   );
 }
 
-function BreakdownRow({ row }) {
-  const rowClass = row.isToday
-    ? 'border-cyan-500/35 bg-cyan-500/10 text-cyan-100'
-    : row.isExamDay
-      ? 'border-indigo-500/30 bg-indigo-500/10 text-indigo-100'
-      : 'border-slate-800/80 bg-slate-900/80 text-slate-300';
-  const timeClass = row.isToday ? 'text-cyan-300' : row.isExamDay ? 'text-indigo-200' : 'text-slate-200';
-  return (
-    <div className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs ${rowClass}`}>
-      <span className="truncate font-medium">{row.label}</span>
-      <span className={`shrink-0 font-mono font-semibold ${timeClass}`}>{row.timeText}</span>
-    </div>
-  );
-}
-
-function CountdownPanel({ course, countdown, expanded, onToggleExpanded }) {
+function CountdownPanel({ course, countdown }) {
   if (countdown.status === 'unscheduled') {
     return (
       <div className="flex items-center gap-3 rounded-xl border border-slate-800/80 bg-slate-950/70 px-4 py-3">
@@ -279,23 +302,51 @@ function CountdownPanel({ course, countdown, expanded, onToggleExpanded }) {
     return <div className="flex items-center justify-between rounded-xl border border-cyan-500/40 bg-cyan-950/40 px-4 py-3"><span className="text-xs font-bold uppercase tracking-wider text-cyan-300">Exam Going On</span><span className="font-mono text-xs text-cyan-200">{countdown.totalFormatted} left · Ends at {course.endTime} IST</span></div>;
   }
 
-  const hasMore = countdown.intermediateRows.length > 3;
-  const visibleRows = hasMore && !expanded ? countdown.intermediateRows.slice(0, 2) : countdown.intermediateRows;
-  const rows = [countdown.todayRow, ...visibleRows, countdown.examDayRow].filter(Boolean);
-  const hiddenCount = countdown.intermediateRows.length - 2;
   return (
-    <div className="space-y-3 rounded-xl border border-slate-800/90 bg-slate-950/75 p-3.5">
-      <div className="flex flex-col gap-2 border-b border-slate-800/80 pb-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total Time Remaining (till 2:00 PM)</span>
+    <div className="space-y-4 rounded-xl border border-slate-800/90 bg-slate-950/75 p-3.5 sm:p-4">
+      <div className="flex flex-col gap-1.5 border-b border-slate-800/80 pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Countdown (till 2:00 PM)</span>
         <div className="font-mono text-base font-extrabold tracking-tight text-cyan-300 sm:text-lg">{countdown.totalFormatted}</div>
       </div>
-      <div>
-        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">{rows.map((row, index) => <BreakdownRow key={`${row.label}-${index}`} row={row} />)}</div>
-        {hasMore && (
-          <button type="button" onClick={onToggleExpanded} className={`${buttonBase} mt-2 w-full border-slate-800 bg-slate-900/90 py-1.5 text-[11px] text-indigo-300 hover:border-indigo-500/40 hover:bg-slate-800`}>
-            {expanded ? 'Show fewer days ▲' : `+${hiddenCount} more ${hiddenCount === 1 ? 'day' : 'days'} ▼`}
-          </button>
-        )}
+      <div className="relative pb-7 pt-2">
+        <div className="relative h-1.5 w-full rounded-full bg-cyan-500/25">
+          <div
+            className="absolute inset-y-0 left-0 rounded-full bg-linear-to-r from-slate-600/80 to-slate-500/70 transition-all duration-500"
+            style={{ width: `${countdown.timelineProgressPct}%` }}
+          />
+          <div
+            className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-950 bg-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.9)] transition-all duration-500"
+            style={{ left: `${countdown.timelineProgressPct}%` }}
+            title="Current time"
+          />
+        </div>
+        {countdown.timelineNodes.map((node, index) => {
+          const isFirst = index === 0;
+          const isLast = index === countdown.timelineNodes.length - 1;
+          const alignClass = isFirst ? 'translate-x-0 items-start' : isLast ? '-translate-x-full items-end' : '-translate-x-1/2 items-center';
+          const dotClass = node.passed
+            ? 'border-slate-600 bg-slate-700'
+            : node.isExamDay
+              ? 'border-indigo-400 bg-indigo-500 shadow-[0_0_8px_rgba(129,140,248,0.7)]'
+              : 'border-cyan-400 bg-slate-900';
+          const textClass = node.passed
+            ? 'text-slate-500'
+            : node.isExamDay
+              ? 'text-indigo-200 font-bold'
+              : 'text-cyan-200 font-semibold';
+          return (
+            <div
+              key={`${node.label}-${index}`}
+              className={`absolute top-1 flex flex-col ${alignClass}`}
+              style={{ left: `${node.positionPct}%` }}
+            >
+              <span className={`h-3 w-3 rounded-full border-2 ${dotClass}`} />
+              <span className={`mt-1.5 whitespace-nowrap font-mono text-[10px] leading-tight ${textClass}`}>
+                {node.label}{node.subLabel ? ` · ${node.subLabel}` : ''}
+              </span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -317,9 +368,10 @@ function GapDivider({ previous, next }) {
   return <div className="flex items-center gap-3 px-2 py-1"><div className="h-px flex-1 bg-linear-to-r from-transparent via-indigo-500/35 to-indigo-500/35" /><span className="rounded-full border border-indigo-500/30 bg-slate-900/90 px-3 py-1 text-[11px] font-semibold text-indigo-200 shadow-sm"><Icon name="calendar" className="mr-1 inline h-3.5 w-3.5 text-indigo-400" />{gapDays} Gap {gapDays === 1 ? 'Day' : 'Days'} · {range}</span><div className="h-px flex-1 bg-linear-to-l from-transparent via-indigo-500/35 to-indigo-500/35" /></div>;
 }
 
-function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, expanded, onToggleExpanded, onChangePrep, onToggleUnit, onChangePriority, onTogglePrepDone, onToggleExamFinished, onMoveCourse, onDragReady, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, draggedCourseId, draggableCourseId, dropHint }) {
+function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChangePrep, onToggleUnit, onChangePriority, onTogglePrepDone, onToggleExamFinished, onMoveCourse, onDragReady, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, draggedCourseId, draggableCourseId, dropHint }) {
   const countdown = computeCountdownData(course, nowMs);
   const priority = getPriorityMeta(course.priority);
+  const prepVibe = getPrepVibe(course.prep);
   const sliderPct = ((course.priority - 1) / 9) * 100;
   const isTheory = course.type === 'theory';
   const isDragging = draggedCourseId === course.id;
@@ -341,7 +393,7 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, expande
       onDragOver={(event) => onDragOver(event, course)}
       onDragLeave={(event) => onDragLeave(event)}
       onDrop={(event) => onDrop(event, course.id, dropPosition)}
-      className={`course-card flex flex-col gap-3 rounded-2xl border p-4 shadow-xl sm:p-5 ${course.examFinished ? 'completed-card border-slate-700/70 bg-slate-900/60' : 'border-slate-800/90 bg-slate-900/85 hover:border-slate-700'} ${isDragging ? 'dragging' : ''} ${dropClass}`}
+      className={`course-card flex flex-col gap-3 rounded-2xl border p-4 shadow-xl transition-colors sm:p-5 ${course.examFinished ? 'completed-card border-slate-700/70 bg-slate-900/60' : prepVibe.card} ${isDragging ? 'dragging' : ''} ${dropClass}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
@@ -393,6 +445,7 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, expande
             <div className={`h-full rounded-full bg-linear-to-r ${getPrepGradient(course.prep)} transition-all duration-300`} style={{ width: `${course.prep}%` }} />
           </div>
           <span className="shrink-0 font-mono text-xs font-bold text-slate-200">{course.prep}%</span>
+          <span className={`hidden shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold sm:inline-flex ${prepVibe.badge}`}>{prepVibe.label}</span>
         </div>
         <div className={`shrink-0 font-mono text-xs font-bold ${countdown.status === 'passed' ? 'text-slate-400' : 'text-cyan-300'}`}>
           {summaryCountdownText}
@@ -414,7 +467,7 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, expande
             {[['Reporting', course.reportingTime], ['Start Time', course.startTime], ['End Time', course.endTime]].map(([label, value]) => <div key={label}><div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{label}</div><div className="mt-0.5 font-mono font-semibold text-slate-200">{value} IST</div></div>)}
           </div>}
 
-          <CountdownPanel course={course} countdown={countdown} expanded={expanded} onToggleExpanded={() => onToggleExpanded(course.id)} />
+          <CountdownPanel course={course} countdown={countdown} />
 
           {isTheory && <div className="space-y-2.5 rounded-xl border border-slate-800/80 bg-slate-950/55 p-3.5">
             <div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-200">Syllabus Units Covered</span><span className="font-mono font-bold text-emerald-300">{course.units.filter(Boolean).length}/5 Units · {course.prep}%</span></div>
@@ -453,7 +506,6 @@ function App() {
   const [courses, setCourses] = useState(savedState.courses);
   const [activeFilter, setActiveFilter] = useState(savedState.activeFilter);
   const [customOrderActive, setCustomOrderActive] = useState(savedState.customOrderActive);
-  const [expandedBreakdowns, setExpandedBreakdowns] = useState(savedState.expandedBreakdowns);
   const [expandedCards, setExpandedCards] = useState(savedState.expandedCards);
   const [nowMs, setNowMs] = useState(Date.now());
   const [isResetOpen, setIsResetOpen] = useState(false);
@@ -495,14 +547,13 @@ function App() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         activeFilter,
         customOrderActive,
-        expandedBreakdowns,
         expandedCards,
         courses: courses.map(({ id, prepDone, examFinished, units, prep, priority }) => ({ id, prepDone, examFinished, units, prep, priority })),
       }));
     } catch (error) {
       console.error('Error saving tracker state to localStorage:', error);
     }
-  }, [activeFilter, courses, customOrderActive, expandedBreakdowns, expandedCards]);
+  }, [activeFilter, courses, customOrderActive, expandedCards]);
 
   useEffect(() => {
     if (!toastVisible) return undefined;
@@ -597,10 +648,6 @@ function App() {
     });
   }
 
-  function toggleExpanded(id) {
-    setExpandedBreakdowns((current) => ({ ...current, [id]: !current[id] }));
-  }
-
   function toggleCardExpanded(id) {
     setExpandedCards((current) => ({ ...current, [id]: !current[id] }));
   }
@@ -620,7 +667,6 @@ function App() {
     setCourses(cloneInitialCourses());
     setActiveFilter('all');
     setCustomOrderActive(false);
-    setExpandedBreakdowns({});
     setExpandedCards({});
     setIsResetOpen(false);
     showToast('All data reset to defaults');
@@ -712,7 +758,6 @@ function App() {
 
   const cardHandlers = {
     onToggleCardExpanded: toggleCardExpanded,
-    onToggleExpanded: toggleExpanded,
     onChangePrep: changePrep,
     onToggleUnit: toggleUnit,
     onChangePriority: (id, priority) => updateCourse(id, (course) => ({ ...course, priority })),
@@ -786,18 +831,18 @@ function App() {
         {showPending && (scheduledPending.length > 0 || activeFilter === 'all' || unscheduledPending.length > 0) && <section aria-labelledby="scheduled-heading">
           <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="h-2.5 w-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.6)]" /><h2 id="scheduled-heading" className="text-sm font-bold uppercase tracking-wider text-slate-200 sm:text-base">Upcoming Scheduled Exams</h2><span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-xs text-cyan-300">{scheduledPending.length}</span></div><span className="hidden text-xs text-slate-500 sm:inline">{customOrderActive ? 'Custom manual order' : 'Ordered soonest first'}</span></div>
           <div className="space-y-4">
-            {scheduledPending.length === 0 ? <div className="rounded-2xl border border-slate-800/80 bg-slate-900/50 py-8 text-center text-sm text-slate-400">All scheduled written exams are marked done!</div> : scheduledPending.map((course, index) => <div key={course.id} className="space-y-4"><CourseCard course={course} nowMs={nowMs} cardExpanded={Boolean(expandedCards[course.id])} expanded={Boolean(expandedBreakdowns[course.id])} {...cardHandlers} />{index < scheduledPending.length - 1 && <GapDivider previous={course} next={scheduledPending[index + 1]} />}</div>)}
+            {scheduledPending.length === 0 ? <div className="rounded-2xl border border-slate-800/80 bg-slate-900/50 py-8 text-center text-sm text-slate-400">All scheduled written exams are marked done!</div> : scheduledPending.map((course, index) => <div key={course.id} className="space-y-4"><CourseCard course={course} nowMs={nowMs} cardExpanded={Boolean(expandedCards[course.id])} {...cardHandlers} />{index < scheduledPending.length - 1 && <GapDivider previous={course} next={scheduledPending[index + 1]} />}</div>)}
           </div>
         </section>}
 
         {showPending && unscheduledPending.length > 0 && <section aria-labelledby="unscheduled-heading">
           <div className="mb-4 flex items-center gap-2.5 border-t border-slate-800/80 pt-4"><span className="h-2.5 w-2.5 rounded-full bg-violet-400 shadow-[0_0_10px_rgba(167,139,250,0.6)]" /><h2 id="unscheduled-heading" className="text-sm font-bold uppercase tracking-wider text-slate-200 sm:text-base">Practical &amp; Project</h2><span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-xs text-violet-300">{unscheduledPending.length}</span></div>
-          <div className="space-y-4">{unscheduledPending.map((course) => <CourseCard key={course.id} course={course} nowMs={nowMs} cardExpanded={Boolean(expandedCards[course.id])} expanded={Boolean(expandedBreakdowns[course.id])} {...cardHandlers} />)}</div>
+          <div className="space-y-4">{unscheduledPending.map((course) => <CourseCard key={course.id} course={course} nowMs={nowMs} cardExpanded={Boolean(expandedCards[course.id])} {...cardHandlers} />)}</div>
         </section>}
 
         {showCompleted && completedCourses.length > 0 && <section aria-labelledby="completed-heading">
           <div className="mb-4 flex items-center gap-2.5 border-t border-slate-800/80 pt-4"><span className="h-2.5 w-2.5 rounded-full bg-slate-400" /><h2 id="completed-heading" className="text-sm font-bold uppercase tracking-wider text-slate-400">Completed</h2><span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-xs text-slate-400">{completedCourses.length}</span></div>
-          <div className="space-y-4">{completedCourses.map((course) => <CourseCard key={course.id} course={course} nowMs={nowMs} cardExpanded={Boolean(expandedCards[course.id])} expanded={Boolean(expandedBreakdowns[course.id])} {...cardHandlers} />)}</div>
+          <div className="space-y-4">{completedCourses.map((course) => <CourseCard key={course.id} course={course} nowMs={nowMs} cardExpanded={Boolean(expandedCards[course.id])} {...cardHandlers} />)}</div>
         </section>}
 
         {(showEmptyDone || showEmptyPending) && <div className="rounded-2xl border border-slate-800/80 bg-slate-900/50 py-12 text-center text-sm font-medium text-slate-400">{showEmptyDone ? 'No completed courses yet. Click "Exam Finished" on any subject to move it here.' : 'All courses are completed! Great job!'}</div>}
