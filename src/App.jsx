@@ -39,12 +39,21 @@ function isExamPassed(course, nowMs = Date.now()) {
   return nowMs > new Date(course.endDateISO).getTime();
 }
 
+function normalizeMarks(value, max) {
+  if (value === '' || value === null || value === undefined) return '';
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '';
+  return Math.round(Math.max(0, Math.min(max, num)) * 100) / 100;
+}
+
 function cloneInitialCourses() {
   const nowMs = Date.now();
   return INITIAL_COURSES.map((course) => ({
     ...course,
     prepDone: Boolean(course.prepDone),
     examFinished: Boolean(course.examFinished) || isExamPassed(course, nowMs),
+    internalMarks: '',
+    semMarks: '',
     units: Array.isArray(course.units) ? [...course.units] : null,
   })).sort(compareChronological);
 }
@@ -71,6 +80,8 @@ function loadSavedState() {
           ...base,
           prepDone: Boolean(item.prepDone),
           examFinished: Boolean(item.examFinished ?? item.done) || isExamPassed(base),
+          internalMarks: normalizeMarks(item.internalMarks, 30),
+          semMarks: normalizeMarks(item.semMarks, 70),
           units,
           prep: base.type === 'theory'
             ? units.filter(Boolean).length * 20
@@ -81,7 +92,7 @@ function loadSavedState() {
       });
     }
 
-    baseById.forEach((course) => courses.push({ ...course, prepDone: Boolean(course.prepDone), examFinished: Boolean(course.examFinished) || isExamPassed(course), units: Array.isArray(course.units) ? [...course.units] : null }));
+    baseById.forEach((course) => courses.push({ ...course, prepDone: Boolean(course.prepDone), examFinished: Boolean(course.examFinished) || isExamPassed(course), internalMarks: '', semMarks: '', units: Array.isArray(course.units) ? [...course.units] : null }));
     const customOrderActive = Boolean(saved.customOrderActive);
     if (!customOrderActive) courses.sort(compareChronological);
     return {
@@ -368,7 +379,7 @@ function GapDivider({ previous, next }) {
   return <div className="flex items-center gap-3 px-2 py-1"><div className="h-px flex-1 bg-linear-to-r from-transparent via-indigo-500/35 to-indigo-500/35" /><span className="rounded-full border border-indigo-500/30 bg-slate-900/90 px-3 py-1 text-[11px] font-semibold text-indigo-200 shadow-sm"><Icon name="calendar" className="mr-1 inline h-3.5 w-3.5 text-indigo-400" />{gapDays} Gap {gapDays === 1 ? 'Day' : 'Days'} · {range}</span><div className="h-px flex-1 bg-linear-to-l from-transparent via-indigo-500/35 to-indigo-500/35" /></div>;
 }
 
-function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChangePrep, onToggleUnit, onChangePriority, onTogglePrepDone, onToggleExamFinished, onMoveCourse, onDragReady, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, draggedCourseId, draggableCourseId, dropHint }) {
+function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChangePrep, onToggleUnit, onChangePriority, onTogglePrepDone, onToggleExamFinished, onChangeMarks, onMoveCourse, onDragReady, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop, draggedCourseId, draggableCourseId, dropHint }) {
   const countdown = computeCountdownData(course, nowMs);
   const priority = getPriorityMeta(course.priority);
   const prepVibe = getPrepVibe(course.prep);
@@ -377,6 +388,12 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChang
   const isDragging = draggedCourseId === course.id;
   const dropPosition = dropHint?.id === course.id ? dropHint.position : null;
   const dropClass = dropPosition === 'before' ? 'drop-before' : dropPosition === 'after' ? 'drop-after' : '';
+  const hasInternal = course.internalMarks !== '' && course.internalMarks !== null && course.internalMarks !== undefined;
+  const hasSem = course.semMarks !== '' && course.semMarks !== null && course.semMarks !== undefined;
+  const internalVal = hasInternal ? Number(course.internalMarks) : 0;
+  const semVal = hasSem ? Number(course.semMarks) : 0;
+  const totalMarks = Math.round((internalVal + semVal) * 100) / 100;
+  const hasAnyMarks = hasInternal || hasSem;
   const summaryCountdownText = countdown.status === 'upcoming'
     ? countdown.totalFormatted
     : countdown.status === 'live'
@@ -423,6 +440,7 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChang
               <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${countdown.badgeClass}`}>{countdown.badgeText}</span>
               {course.prepDone && <span className="rounded-full border border-cyan-500/40 bg-cyan-500/20 px-2.5 py-0.5 text-xs font-bold text-cyan-300">Prep Done</span>}
               {course.examFinished && <span className="rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-0.5 text-xs font-bold text-emerald-300">Exam Finished</span>}
+              {course.examFinished && hasAnyMarks && <span className="rounded-full border border-indigo-500/40 bg-indigo-500/20 px-2.5 py-0.5 font-mono text-xs font-bold text-indigo-200">{totalMarks}/100 ({totalMarks}%)</span>}
             </div>
             <h3 className={`mt-1.5 text-base font-bold leading-snug sm:text-lg ${course.examFinished ? 'text-slate-400 line-through' : 'text-white'}`}>{course.title}</h3>
           </div>
@@ -495,6 +513,66 @@ function CourseCard({ course, nowMs, cardExpanded, onToggleCardExpanded, onChang
             <div className="flex items-center justify-between text-xs"><label htmlFor={`priority-${course.id}`} className="font-semibold text-slate-300">Study Priority</label><span className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-bold ${priority.badge}`}>{course.priority}/10 · {priority.label}</span></div>
             <input id={`priority-${course.id}`} type="range" min="1" max="10" step="1" value={course.priority} onChange={(event) => onChangePriority(course.id, Number(event.target.value))} className="priority-slider w-full cursor-pointer" style={{ '--thumb-color': priority.hex, background: `linear-gradient(to right, ${priority.hex} 0%, ${priority.hex} ${sliderPct}%, #1e293b ${sliderPct}%, #1e293b 100%)` }} />
           </div>
+
+          {course.examFinished && (
+            <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">Add Marks</span>
+                <span className="rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-200">
+                  {internalVal}/30 + {semVal}/70 = {totalMarks}/100 ({totalMarks}%)
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3">
+                  <label htmlFor={`internal-${course.id}`} className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Section 1 · Internal Exam (Out of 30)
+                  </label>
+                  <div className="mt-2 flex items-center gap-2">
+                    <input
+                      id={`internal-${course.id}`}
+                      type="number"
+                      min="0"
+                      max="30"
+                      step="0.5"
+                      placeholder="0"
+                      value={course.internalMarks}
+                      onChange={(event) => onChangeMarks(course.id, 'internalMarks', event.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-sm font-semibold text-white outline-none focus:border-emerald-400"
+                    />
+                    <span className="shrink-0 font-mono text-xs font-semibold text-slate-400">/ 30</span>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3">
+                  <label htmlFor={`sem-${course.id}`} className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Section 2 · Sem Exam (Out of 70)
+                  </label>
+                  <div className="mt-2 flex items-center gap-2">
+                    <input
+                      id={`sem-${course.id}`}
+                      type="number"
+                      min="0"
+                      max="70"
+                      step="0.5"
+                      placeholder="0"
+                      value={course.semMarks}
+                      onChange={(event) => onChangeMarks(course.id, 'semMarks', event.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-sm font-semibold text-white outline-none focus:border-emerald-400"
+                    />
+                    <span className="shrink-0 font-mono text-xs font-semibold text-slate-400">/ 70</span>
+                  </div>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-400">Total Percentage</span>
+                  <span className="font-mono font-bold text-emerald-300">{totalMarks}%</span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Total marks percentage for ${course.title}`} aria-valuenow={totalMarks} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-full rounded-full bg-linear-to-r from-cyan-400 to-emerald-400 transition-all duration-300" style={{ width: `${Math.min(100, totalMarks)}%` }} />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </article>
@@ -548,7 +626,7 @@ function App() {
         activeFilter,
         customOrderActive,
         expandedCards,
-        courses: courses.map(({ id, prepDone, examFinished, units, prep, priority }) => ({ id, prepDone, examFinished, units, prep, priority })),
+        courses: courses.map(({ id, prepDone, examFinished, internalMarks, semMarks, units, prep, priority }) => ({ id, prepDone, examFinished, internalMarks, semMarks, units, prep, priority })),
       }));
     } catch (error) {
       console.error('Error saving tracker state to localStorage:', error);
@@ -626,11 +704,21 @@ function App() {
   function toggleExamFinished(id) {
     const target = courses.find((course) => course.id === id);
     if (!target) return;
+    const nextFinished = !target.examFinished;
     setCourses((current) => {
-      const updated = current.map((course) => course.id === id ? { ...course, examFinished: !course.examFinished } : course);
+      const updated = current.map((course) => course.id === id ? { ...course, examFinished: nextFinished } : course);
       return customOrderActive ? updated : updated.sort(compareChronological);
     });
-    showToast(!target.examFinished ? `${target.code} moved to Completed` : `${target.code} restored to timeline`);
+    if (nextFinished) {
+      setExpandedCards((current) => ({ ...current, [id]: true }));
+    }
+    showToast(nextFinished ? `${target.code} moved to Completed` : `${target.code} restored to timeline`);
+  }
+
+  function changeMarks(id, field, rawValue) {
+    const max = field === 'internalMarks' ? 30 : 70;
+    const value = normalizeMarks(rawValue, max);
+    updateCourse(id, (course) => ({ ...course, [field]: value }));
   }
 
   function changePrep(id, prep) {
@@ -763,6 +851,7 @@ function App() {
     onChangePriority: (id, priority) => updateCourse(id, (course) => ({ ...course, priority })),
     onTogglePrepDone: togglePrepDone,
     onToggleExamFinished: toggleExamFinished,
+    onChangeMarks: changeMarks,
     onMoveCourse: moveCourse,
     onDragReady: handleDragReady,
     onDragStart: handleDragStart,
