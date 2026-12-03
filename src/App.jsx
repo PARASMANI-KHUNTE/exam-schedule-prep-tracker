@@ -801,6 +801,18 @@ function App() {
     setExpandedCards((current) => ({ ...current, [id]: !current[id] }));
   }
 
+  const anyCardExpanded = courses.some((course) => Boolean(expandedCards[course.id]));
+
+  function toggleAllCards() {
+    if (anyCardExpanded) {
+      setExpandedCards({});
+      showToast('Collapsed all cards');
+    } else {
+      setExpandedCards(Object.fromEntries(courses.map((course) => [course.id, true])));
+      showToast('Expanded all cards');
+    }
+  }
+
   function resetTimeline() {
     setCourses((current) => [...current].sort(compareChronological));
     setCustomOrderActive(false);
@@ -988,6 +1000,10 @@ function App() {
           <div className="flex items-center gap-2 text-xs text-slate-400"><span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-indigo-400"><Icon name="clock" /></span><div><span className="font-semibold text-slate-200">{customOrderActive ? 'Custom Manual Order' : 'Chronological Exam Timeline'}</span><span className="hidden text-slate-500 sm:inline"> · Drag via 6-dot handle</span></div></div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={toggleAllCards} aria-pressed={anyCardExpanded} className={`${buttonBase} flex items-center gap-1.5 border-slate-700 bg-slate-800/90 px-3.5 py-2 text-slate-200 hover:bg-slate-700 hover:text-white`}>
+            <Icon name="chevron" className={`h-4 w-4 transition-transform duration-200 ${anyCardExpanded ? 'rotate-180' : ''}`} />
+            {anyCardExpanded ? 'Collapse All' : 'Expand All'}
+          </button>
           <button type="button" onClick={resetTimeline} className={`${buttonBase} flex items-center gap-1.5 px-3.5 py-2 ${customOrderActive ? 'border-indigo-400 bg-indigo-600 text-white shadow-md shadow-indigo-600/30 hover:bg-indigo-500' : 'border-indigo-500/40 bg-indigo-600/20 text-indigo-200 hover:bg-indigo-600/35'}`}><Icon name="reset" />Reset to Exam Timeline</button>
           <button type="button" onClick={() => setIsResetOpen(true)} className={`${buttonBase} border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-rose-300 hover:bg-rose-500/20`}>Reset All</button>
         </div>
