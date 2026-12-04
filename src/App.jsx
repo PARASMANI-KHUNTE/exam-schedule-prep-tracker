@@ -64,6 +64,7 @@ function cloneInitialCourses() {
   return INITIAL_COURSES.map((course) => ({
     ...course,
     prepDone: Boolean(course.prepDone),
+    prepBackup: null,
     examFinished: Boolean(course.examFinished) || isExamPassed(course, nowMs),
     internalMarks: '',
     semMarks: '',
@@ -93,6 +94,7 @@ function loadSavedState() {
         courses.push({
           ...base,
           prepDone: Boolean(item.prepDone),
+          prepBackup: normalizePrepBackup(item.prepBackup),
           examFinished: Boolean(item.examFinished ?? item.done) || isExamPassed(base),
           internalMarks: normalizeMarks(item.internalMarks, 30),
           semMarks: normalizeMarks(item.semMarks, 70),
@@ -107,7 +109,7 @@ function loadSavedState() {
       });
     }
 
-    baseById.forEach((course) => courses.push({ ...course, prepDone: Boolean(course.prepDone), examFinished: Boolean(course.examFinished) || isExamPassed(course), internalMarks: '', semMarks: '', marks100: '', units: Array.isArray(course.units) ? [...course.units] : null }));
+    baseById.forEach((course) => courses.push({ ...course, prepDone: Boolean(course.prepDone), prepBackup: null, examFinished: Boolean(course.examFinished) || isExamPassed(course), internalMarks: '', semMarks: '', marks100: '', units: Array.isArray(course.units) ? [...course.units] : null }));
     const customOrderActive = Boolean(saved.customOrderActive);
     if (!customOrderActive) courses.sort(compareChronological);
     return {
@@ -126,6 +128,14 @@ function loadSavedState() {
 function normalizePrep(value, fallback) {
   if (!Number.isFinite(value)) return fallback;
   return Math.round(Math.max(0, Math.min(100, value)) / 20) * 20;
+}
+
+function normalizePrepBackup(value) {
+  if (!value || typeof value !== 'object') return null;
+  return {
+    prep: normalizePrep(value.prep, 0),
+    units: Array.isArray(value.units) && value.units.length === 5 ? value.units.map(Boolean) : null,
+  };
 }
 
 function getISTParts(epochMs) {
@@ -681,7 +691,7 @@ function App() {
         activeFilter,
         customOrderActive,
         expandedCards,
-        courses: courses.map(({ id, prepDone, examFinished, internalMarks, semMarks, marks100, units, prep, priority }) => ({ id, prepDone, examFinished, internalMarks, semMarks, marks100, units, prep, priority })),
+        courses: courses.map(({ id, prepDone, prepBackup, examFinished, internalMarks, semMarks, marks100, units, prep, priority }) => ({ id, prepDone, prepBackup, examFinished, internalMarks, semMarks, marks100, units, prep, priority })),
       }));
     } catch (error) {
       console.error('Error saving tracker state to localStorage:', error);
@@ -760,8 +770,32 @@ function App() {
   function togglePrepDone(id) {
     const target = courses.find((course) => course.id === id);
     if (!target) return;
-    updateCourse(id, (course) => ({ ...course, prepDone: !course.prepDone }));
-    showToast(!target.prepDone ? `${target.code} preparation marked done` : `${target.code} preparation unmarked`);
+    const nextPrepDone = !target.prepDone;
+    updateCourse(id, (course) => {
+      if (nextPrepDone) {
+        return {
+          ...course,
+          prepDone: true,
+          prepBackup: {
+            prep: course.prep,
+            units: Array.isArray(course.units) ? [...course.units] : null,
+          },
+          prep: 100,
+          units: course.type === 'theory' ? course.units.map(() => true) : null,
+        };
+      }
+      const backup = course.prepBackup;
+      return {
+        ...course,
+        prepDone: false,
+        prep: backup ? backup.prep : course.prep,
+        units: Array.isArray(course.units) && backup?.units ? [...backup.units] : course.units,
+        prepBackup: null,
+      };
+    });
+    showToast(nextPrepDone
+      ? `${target.code} preparation marked done · all units covered`
+      : `${target.code} preparation unmarked · previous progress restored`);
   }
 
   function toggleExamFinished(id) {
@@ -788,14 +822,16 @@ function App() {
     updateCourse(id, (course) => ({
       ...course,
       prep,
-      units: course.type === 'theory' ? [0, 1, 2, 3, 4].map((index) => index < prep / 20) : null,
+      prepDone: false,
+      prepBackup: null,
+      units: course.type === 'theory' ? [0, 1, 2, 3, 4].map((index) => index < prep / 20) : course.units,
     }));
   }
 
   function toggleUnit(id, index, checked) {
     updateCourse(id, (course) => {
       const units = course.units.map((value, unitIndex) => unitIndex === index ? checked : value);
-      return { ...course, units, prep: units.filter(Boolean).length * 20 };
+      return { ...course, units, prep: units.filter(Boolean).length * 20, prepDone: false, prepBackup: null };
     });
   }
 
