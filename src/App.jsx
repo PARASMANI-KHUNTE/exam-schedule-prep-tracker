@@ -723,8 +723,9 @@ function App() {
     };
   }, [isResetOpen]);
 
-  const scheduledPending = useMemo(() => courses.filter((course) => !course.examFinished && course.examDateISO), [courses]);
-  const unscheduledPending = useMemo(() => courses.filter((course) => !course.examFinished && !course.examDateISO), [courses]);
+  const pendingCourses = useMemo(() => courses.filter((course) => !course.examFinished), [courses]);
+  const scheduledPending = useMemo(() => pendingCourses.filter((course) => course.examDateISO), [pendingCourses]);
+  const unscheduledPending = useMemo(() => pendingCourses.filter((course) => !course.examDateISO), [pendingCourses]);
   const completedCourses = useMemo(() => courses.filter((course) => course.examFinished), [courses]);
   const doneCount = completedCourses.length;
   const allDone = courses.length > 0 && doneCount === courses.length;
@@ -733,7 +734,8 @@ function App() {
   const scoredSum = Math.round(scoredCourses.reduce((sum, course) => sum + getCourseMarksSummary(course).totalMarks, 0) * 100) / 100;
   const overallScorePercent = scoredCount ? Math.round((scoredSum / scoredCount) * 10) / 10 : 0;
   const scoredRatioPercent = courses.length ? Math.round((scoredCount / courses.length) * 100) : 0;
-  const avgPrep = courses.length ? Math.round(courses.reduce((sum, course) => sum + course.prep, 0) / courses.length) : 0;
+  const pendingCount = pendingCourses.length;
+  const avgPrep = pendingCount ? Math.round(pendingCourses.reduce((sum, course) => sum + course.prep, 0) / pendingCount) : 0;
   const highPriorityCount = courses.filter((course) => !course.examFinished && course.priority >= 7).length;
   const completedPercent = courses.length ? Math.round((doneCount / courses.length) * 100) : 0;
   const nextExam = courses
@@ -973,7 +975,7 @@ function App() {
         ) : (
           <div className={`${panelClass} flex flex-col justify-between p-4 sm:p-5`}>
             <div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">Overall Prep Readiness</span><span className="rounded-lg border border-emerald-500/25 bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">{avgPrep}%</span></div>
-            <div className="flex items-baseline gap-2"><span className="font-mono text-3xl font-extrabold text-white">{avgPrep}%</span><span className="text-xs text-slate-400">avg across {courses.length} courses</span></div>
+            <div className="flex items-baseline gap-2"><span className="font-mono text-3xl font-extrabold text-white">{avgPrep}%</span><span className="text-xs text-slate-400">avg across {pendingCount} {pendingCount === 1 ? 'exam' : 'exams'} left</span></div>
             <ProgressBar value={avgPrep} label="Average preparation readiness" />
           </div>
         )}
