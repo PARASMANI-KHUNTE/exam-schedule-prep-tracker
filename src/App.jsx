@@ -317,6 +317,52 @@ function Icon({ name, className = 'h-4 w-4' }) {
   return <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
 }
 
+const CONFETTI_COLORS = ['#34d399', '#22d3ee', '#818cf8', '#fbbf24', '#fb7185', '#a78bfa'];
+const CONFETTI_PIECES = Array.from({ length: 28 }, (_, index) => {
+  const angle = -150 + (index / 27) * 120;
+  const rad = (angle * Math.PI) / 180;
+  const dist = 110 + ((index * 37) % 130);
+  return {
+    id: index,
+    color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
+    tx: `${Math.round(Math.cos(rad) * dist)}px`,
+    ty: `${Math.round(Math.sin(rad) * dist)}px`,
+    rot: `${(index % 2 === 0 ? 1 : -1) * (220 + ((index * 53) % 240))}deg`,
+    dur: `${1.15 + ((index % 5) * 0.14)}s`,
+    delay: `${(index % 4) * 0.04}s`,
+    isCircle: index % 3 === 0,
+  };
+});
+
+function CelebrationBurst({ celebration }) {
+  if (!celebration) return null;
+  return (
+    <div key={celebration.key} className="pointer-events-none fixed inset-0 z-50 flex items-start justify-center overflow-hidden pt-16" aria-hidden="true">
+      <div className="celebration-banner relative flex items-center gap-2 rounded-full border border-emerald-400/60 bg-slate-900/95 px-5 py-2.5 text-sm font-extrabold text-emerald-200 shadow-2xl shadow-emerald-500/25 backdrop-blur-md">
+        <span>🎉</span>
+        <span>{celebration.label}</span>
+        <span>✨</span>
+        <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+          {CONFETTI_PIECES.map((piece) => (
+            <span
+              key={piece.id}
+              className={`confetti-piece absolute block ${piece.isCircle ? 'h-2.5 w-2.5 rounded-full' : 'h-3 w-1.5 rounded-xs'}`}
+              style={{
+                backgroundColor: piece.color,
+                '--tx': piece.tx,
+                '--ty': piece.ty,
+                '--rot': piece.rot,
+                '--dur': piece.dur,
+                '--delay': piece.delay,
+              }}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ProgressBar({ value, completed = false, label = 'Progress' }) {
   return (
     <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
@@ -661,6 +707,7 @@ function App() {
   const [toastMessage, setToastMessage] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
   const [toastSequence, setToastSequence] = useState(0);
+  const [celebration, setCelebration] = useState(null);
   const [draggedCourseId, setDraggedCourseId] = useState(null);
   const [draggableCourseId, setDraggableCourseId] = useState(null);
   const [dropHint, setDropHint] = useState(null);
@@ -721,6 +768,12 @@ function App() {
   }, [toastVisible, toastMessage, toastSequence]);
 
   useEffect(() => {
+    if (!celebration) return undefined;
+    const timeout = window.setTimeout(() => setCelebration(null), 2200);
+    return () => window.clearTimeout(timeout);
+  }, [celebration]);
+
+  useEffect(() => {
     if (!isResetOpen) return undefined;
     const dialog = document.querySelector('[role="dialog"]');
     const buttons = dialog?.querySelectorAll('button:not([disabled])');
@@ -779,6 +832,10 @@ function App() {
     setToastSequence((sequence) => sequence + 1);
   }
 
+  function triggerCelebration(label) {
+    setCelebration({ key: Date.now() + Math.random(), label });
+  }
+
   function updateCourse(id, updater) {
     setCourses((current) => current.map((course) => course.id === id ? updater(course) : course));
   }
@@ -809,6 +866,9 @@ function App() {
         prepBackup: null,
       };
     });
+    if (nextPrepDone) {
+      triggerCelebration(`${target.code} · All Units Mastered!`);
+    }
     showToast(nextPrepDone
       ? `${target.code} preparation marked done · all units covered`
       : `${target.code} preparation unmarked · previous progress restored`);
@@ -824,6 +884,7 @@ function App() {
     });
     if (nextFinished) {
       setExpandedCards((current) => ({ ...current, [id]: true }));
+      triggerCelebration(`${target.code} · Exam Finished!`);
     }
     showToast(nextFinished ? `${target.code} moved to Completed` : `${target.code} restored to timeline`);
   }
@@ -835,6 +896,10 @@ function App() {
   }
 
   function changePrep(id, prep) {
+    const target = courses.find((course) => course.id === id);
+    if (target && target.prep < 100 && prep === 100) {
+      triggerCelebration(`${target.code} · 100% Ready!`);
+    }
     updateCourse(id, (course) => ({
       ...course,
       prep,
@@ -845,6 +910,13 @@ function App() {
   }
 
   function toggleUnit(id, index, checked) {
+    const target = courses.find((course) => course.id === id);
+    if (target && checked) {
+      const nextUnits = target.units.map((value, unitIndex) => unitIndex === index ? checked : value);
+      if (target.prep < 100 && nextUnits.every(Boolean)) {
+        triggerCelebration(`${target.code} · All 5 Units Covered!`);
+      }
+    }
     updateCourse(id, (course) => {
       const units = course.units.map((value, unitIndex) => unitIndex === index ? checked : value);
       return { ...course, units, prep: units.filter(Boolean).length * 20, prepDone: false, prepBackup: null };
@@ -1095,6 +1167,7 @@ function App() {
         </section>
       </div>}
 
+      <CelebrationBurst celebration={celebration} />
       <div role="status" aria-live="polite" className={`pointer-events-none fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-xs font-semibold text-slate-100 shadow-2xl transition-all duration-300 ${toastVisible ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'}`}><span className="h-2 w-2 rounded-full bg-indigo-400" />{toastMessage}</div>
     </div>
   );
