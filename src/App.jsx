@@ -260,14 +260,20 @@ function computeCountdownData(course, nowMs) {
 
   const totalFormatted = formatCountdown(diffMs);
   const calendarDayDiff = Math.round((examSerial - todaySerial) / DAY_MS);
-  let badgeText = calendarDayDiff === 1 ? '1 Day Left' : `${calendarDayDiff} Days Left`;
+  const daysLeftFloor = Math.floor(diffMs / DAY_MS);
+  const hoursLeftFloor = Math.floor(diffMs / (60 * 60 * 1000));
+  const minsLeftFloor = Math.max(1, Math.floor(diffMs / 60000));
+  let badgeText = daysLeftFloor === 1 ? '1 Day Left' : `${daysLeftFloor} Days Left`;
   let badgeClass = 'bg-blue-500/15 text-blue-300 border-blue-500/35';
   if (calendarDayDiff <= 0) {
     badgeText = 'Exam Today!';
     badgeClass = 'bg-rose-500/20 text-rose-300 border-rose-500/45';
-  } else if (calendarDayDiff <= 3) {
+  } else if (daysLeftFloor === 0) {
+    badgeText = hoursLeftFloor > 0 ? `${hoursLeftFloor}h Left` : `${minsLeftFloor}m Left`;
+    badgeClass = 'bg-rose-500/20 text-rose-300 border-rose-500/45';
+  } else if (daysLeftFloor <= 3) {
     badgeClass = 'bg-rose-500/15 text-rose-300 border-rose-500/35';
-  } else if (calendarDayDiff <= 7) {
+  } else if (daysLeftFloor <= 7) {
     badgeClass = 'bg-amber-500/15 text-amber-300 border-amber-500/35';
   }
 
@@ -660,8 +666,18 @@ function App() {
   const [dropHint, setDropHint] = useState(null);
 
   useEffect(() => {
-    const interval = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(interval);
+    const syncNow = () => setNowMs(Date.now());
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') syncNow();
+    };
+    const interval = window.setInterval(syncNow, 1000);
+    window.addEventListener('focus', syncNow);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', syncNow);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   useEffect(() => {
